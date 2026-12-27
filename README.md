@@ -168,12 +168,45 @@ comes out unsigned and has to be signed with your own key before it installs.
 ## Effects (Android only)
 
 The **FX** button swaps the oscillators for a tape delay (sync, time, repeats,
-wow, mix) into a stereo reverb (decay, tone, pre-delay, modulation, mix). The
-reverb has Room, Hall and Plate types, and **FREEZE** holds the current tail
-while you play over it. Both mixes start at zero, which
-leaves the synth's sound unchanged. Repeats above about 90 % build up on
+wow, mix) into a stereo reverb. Both mixes start at zero, which leaves the
+synth's sound unchanged. Repeats above about 90 % build up on
 their own. Changing the time glides like a tape machine. With sync at anything
 but Free, the delay follows the sequencer's tempo (dotted eighth by default).
+
+### Reverb
+
+| Control | What it does |
+|---|---|
+| **ROOM** | A small, tight space |
+| **HALL** | A large space (the default) |
+| **PLATE** | In between in size, with a denser tail |
+| **DECAY** | Length of the tail, 0.3 to 12 seconds |
+| **TONE** | How fast the highs die away, 1 to 12 kHz; lower is darker |
+| **PRE** | Delay before the tail starts, up to 250 ms |
+| **MOD** | Slowly varies the reverb's delay lines for a lusher, less metallic tail |
+| **MIX** | Balance between the dry sound and the reverb |
+| **FREEZE** | Holds the current tail and lets no new sound into it, so you can play over it |
+
+To use Freeze, turn up **MIX**, play, and press it while the tail is still
+ringing. It is always off when the app starts.
+
+## Audio buffer (Android only)
+
+A small buffer keeps the delay between touching a key and hearing it short, but
+a slower device may crackle. The choice is under **SETUP**, which also shows the
+buffer's size in milliseconds.
+
+| Setting | Behaviour |
+|---|---|
+| **AUTO** (default) | Starts small and grows after each dropout, up to eight bursts |
+| **×1 ×2 ×4 ×8** | A fixed number of bursts, the blocks the device's audio system works in |
+
+Raise it if you hear crackles. Some devices have a minimum, so the smallest
+settings can give the same size. Auto starts small again when the audio
+restarts, so a slow device may crackle briefly at first.
+
+Android 8.0 and older cannot count dropouts. There Auto uses a fixed ×4, and
+SETUP says that dropouts are not counted.
 
 ## Sequencer (Android only)
 

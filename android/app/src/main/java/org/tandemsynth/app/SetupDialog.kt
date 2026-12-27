@@ -24,6 +24,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.window.DialogWindowProvider
 import kotlinx.coroutines.delay
 
@@ -39,7 +40,8 @@ fun SetupDialog(state: SynthState, midi: MidiController, onScan: () -> Unit, onC
         }
     }
 
-    Dialog(onDismissRequest = onClose) {
+    // The platform's dialog width cuts off the text on small phones.
+    Dialog(onDismissRequest = onClose, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         val view = LocalView.current
         SideEffect { (view.parent as? DialogWindowProvider)?.window?.goFullScreen() }
         Column(
@@ -60,16 +62,16 @@ fun SetupDialog(state: SynthState, midi: MidiController, onScan: () -> Unit, onC
             }
 
             Label("AUDIO BUFFER", 12f, fonts.wide, color = Orange)
-            Label("Raise it if you hear crackles.", 16f, fonts.condensed)
+            Label("Raise it if you hear crackles. Larger means more delay.", 16f, fonts.condensed)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                for (bursts in listOf(1, 2, 4, 8)) {
-                    Choice("×$bursts", state.bufferBursts == bursts, fonts) {
+                for (bursts in listOf(BUFFER_AUTO, 1, 2, 4, 8)) {
+                    Choice(if (bursts == BUFFER_AUTO) "AUTO" else "×$bursts", state.bufferBursts == bursts, fonts) {
                         state.bufferBursts = bursts
                         NativeSynth.setBufferBursts(bursts)
                     }
                 }
             }
-            Label(audio, 14f, fonts.condensed, color = Amber)
+            audio.lines().forEach { Label(it, 14f, fonts.condensed, color = Amber) }
 
             Choice("DONE", false, fonts, onClose)
         }

@@ -35,6 +35,7 @@ public:
     void setStep(int step, int offset, bool on);
     int seqPosition() const { return position.load(std::memory_order_relaxed); }
     int seqRoot() const { return root.load(std::memory_order_relaxed); }
+    // Buffer size in bursts, or kAutoBuffer to let dropouts decide.
     void setBufferBursts(int bursts);
     std::string streamInfo();
 
@@ -45,10 +46,16 @@ private:
     static constexpr uint32_t kQueueSize = 256; // power of two
     static constexpr int kTrigger = -1;
     static constexpr int kBlock = 256;
+    static constexpr int kAutoBuffer = 0;
+    static constexpr int kAutoMaxBursts = 8;
+    // Where dropouts cannot be counted, Auto uses this.
+    static constexpr int kUncountedBursts = 4;
 
     bool openLocked();
     void closeLocked();
     void destroySoundLocked();
+    void applyBufferLocked();
+    bool countsDropoutsLocked() const;
     void applyParams();
     void push(int event);
 
@@ -59,7 +66,9 @@ private:
     tandem_seq *seq = nullptr;
     std::array<float, kBlock> mono{}; // synth output on its way into the effects
     bool wanted = false;
-    int bufferBursts = 2;
+    int bufferBursts = kAutoBuffer;
+    std::unique_ptr<oboe::LatencyTuner> tuner; // only where dropouts are counted
+    std::atomic<bool> autoBuffer{true};
 
     std::array<std::atomic<float>, kParamCount> params;
     std::atomic<bool> hold{false};

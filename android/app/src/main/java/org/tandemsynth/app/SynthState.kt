@@ -9,6 +9,9 @@ import androidx.compose.runtime.setValue
 
 const val MAX_OCTAVE_SHIFT = 2
 
+/** Buffer setting that lets the engine choose. */
+const val BUFFER_AUTO = 0
+
 /** What covers the oscillator section. */
 enum class Page { OSCILLATORS, EFFECTS, SEQUENCER }
 
@@ -40,7 +43,7 @@ class SynthState(val synth: SynthApi, private val preferences: SharedPreferences
     val effectsOn: Boolean
         get() = value(Param.DELAY_MIX) > 0f || value(Param.REVERB_MIX) > 0f
     var midiActive by mutableStateOf(false)
-    var bufferBursts by mutableIntStateOf(2)
+    var bufferBursts by mutableIntStateOf(BUFFER_AUTO)
 
     init {
         preferences?.let { saved ->
@@ -57,7 +60,9 @@ class SynthState(val synth: SynthApi, private val preferences: SharedPreferences
                 }
             }
             octave = saved.getInt("octave", 0)
-            bufferBursts = saved.getInt("buffer_bursts", 2)
+            // Earlier versions always stored their default of 2, so only another size was chosen.
+            val old = saved.getInt("buffer_bursts", 2).let { if (it == 2) BUFFER_AUTO else it }
+            bufferBursts = saved.getInt("buffer", old)
         }
         for (i in 0 until Param.COUNT) synth.setParam(i, values[i].floatValue)
         for (i in 0 until SEQ_STEPS) send(i)
@@ -104,6 +109,6 @@ class SynthState(val synth: SynthApi, private val preferences: SharedPreferences
         val editor = preferences?.edit() ?: return
         for (i in 0 until Param.COUNT) editor.putFloat(synth.paramId(i), values[i].floatValue)
         editor.putString("steps", (0 until SEQ_STEPS).joinToString(",") { "${step(it).offset * 2 + if (step(it).on) 1 else 0}" })
-        editor.putInt("octave", octave).putInt("buffer_bursts", bufferBursts).apply()
+        editor.putInt("octave", octave).putInt("buffer", bufferBursts).apply()
     }
 }

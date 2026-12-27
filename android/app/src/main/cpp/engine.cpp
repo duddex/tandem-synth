@@ -41,6 +41,11 @@ bool Engine::openLocked() {
         ->setChannelConversionAllowed(true)
         ->setDataCallback(this)
         ->setErrorCallback(this);
+    // OpenSL ES takes its buffer size only when the stream opens.
+    if (!oboe::AudioStreamBuilder::isAAudioRecommended()) {
+        const int bursts = bufferBursts == kAutoBuffer ? kUncountedBursts : bufferBursts;
+        builder.setBufferCapacityInFrames(oboe::DefaultStreamValues::FramesPerBurst * bursts);
+    }
 
     if (builder.openStream(stream) != oboe::Result::OK) {
         stream.reset();
@@ -60,7 +65,9 @@ bool Engine::openLocked() {
     tandem_fx_reset(fx);
     queueRead.store(queueWrite.load()); // drop notes that arrived while stopped
 
-    stream->setBufferSizeInFrames(stream->getFramesPerBurst() * bufferBursts);
+    if (countsDropoutsLocked())
+        tuner = std::make_unique<oboe::LatencyTuner>(*stream, stream->getFramesPerBurst() * kAutoMaxBursts);
+    applyBufferLocked();
     if (stream->requestStart() != oboe::Result::OK) {
         closeLocked();
         return false;
@@ -72,6 +79,7 @@ void Engine::closeLocked() {
     if (stream != nullptr) {
         stream->stop();
         stream->close(); // no callbacks run after this returns
+        tuner.reset();   // refers to the stream
         stream.reset();
     }
     destroySoundLocked();
@@ -106,6 +114,7 @@ void Engine::onErrorAfterClose(oboe::AudioStream *closed, oboe::Result error) {
     std::lock_guard<std::mutex> lock(streamMutex);
     if (error != oboe::Result::ErrorDisconnected || stream.get() != closed)
         return;
+    tuner.reset();
     stream.reset();
     destroySoundLocked();
     if (wanted)
@@ -134,6 +143,8 @@ oboe::DataCallbackResult Engine::onAudioReady(oboe::AudioStream *, void *audioDa
         tandem_seq_render(seq, synth, mono.data(), frames);
         tandem_fx_process(fx, mono.data(), out + 2 * done, frames);
     }
+    if (tuner != nullptr && autoBuffer.load(std::memory_order_relaxed))
+        tuner->tune(); // one burst more after each dropout
     position.store(tandem_seq_position(seq), std::memory_order_relaxed);
     root.store(tandem_seq_get_root(seq), std::memory_order_relaxed);
     return oboe::DataCallbackResult::Continue;
@@ -169,11 +180,33 @@ void Engine::setStep(int step, int offset, bool on) {
         steps[step].store(offset * 2 + (on ? 1 : 0), std::memory_order_relaxed);
 }
 
+bool Engine::countsDropoutsLocked() const {
+    // OpenSL ES answers the query, but its count never moves.
+    return stream->getAudioApi() == oboe::AudioApi::AAudio && stream->isXRunCountSupported();
+}
+
+void Engine::applyBufferLocked() {
+    const bool automatic = bufferBursts == kAutoBuffer;
+    autoBuffer.store(automatic);
+    int bursts = bufferBursts;
+    if (automatic)
+        bursts = tuner != nullptr ? 2 : kUncountedBursts;
+    stream->setBufferSizeInFrames(stream->getFramesPerBurst() * bursts);
+    if (automatic && tuner != nullptr)
+        tuner->requestReset();
+}
+
 void Engine::setBufferBursts(int bursts) {
     std::lock_guard<std::mutex> lock(streamMutex);
-    bufferBursts = bursts < 1 ? 1 : (bursts > 16 ? 16 : bursts);
-    if (stream != nullptr)
-        stream->setBufferSizeInFrames(stream->getFramesPerBurst() * bufferBursts);
+    bufferBursts = bursts < 0 ? kAutoBuffer : (bursts > 16 ? 16 : bursts);
+    if (stream == nullptr)
+        return;
+    if (stream->getAudioApi() == oboe::AudioApi::OpenSLES) {
+        closeLocked();
+        openLocked();
+    } else {
+        applyBufferLocked();
+    }
 }
 
 std::string Engine::streamInfo() {
@@ -182,9 +215,12 @@ std::string Engine::streamInfo() {
         return "Audio is not running";
     std::ostringstream info;
     info << oboe::convertToText(stream->getAudioApi()) << ", " << stream->getSampleRate() << " Hz, buffer "
-         << stream->getBufferSizeInFrames() << " frames";
+         << stream->getBufferSizeInFrames() << " frames ("
+         << (stream->getBufferSizeInFrames() * 1000 + stream->getSampleRate() / 2) / stream->getSampleRate() << " ms)";
     const auto underruns = stream->getXRunCount();
-    if (underruns)
-        info << ", dropouts " << underruns.value();
+    if (countsDropoutsLocked() && underruns)
+        info << "\nDropouts: " << underruns.value();
+    else
+        info << "\nDropouts: not counted on this system";
     return info.str();
 }

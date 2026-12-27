@@ -179,6 +179,21 @@ class TandemScreenTest {
     }
 
     @Test
+    fun bufferStartsOnAutoAndKeepsAChosenSize() {
+        val context = androidx.test.core.app.ApplicationProvider.getApplicationContext<android.content.Context>()
+        val saved = context.getSharedPreferences("buffer", android.content.Context.MODE_PRIVATE)
+        fun loaded() = SynthState(FakeSynth(), saved).bufferBursts
+
+        assertEquals(BUFFER_AUTO, loaded())
+        saved.edit().putInt("buffer_bursts", 2).commit() // the old default
+        assertEquals(BUFFER_AUTO, loaded())
+        saved.edit().putInt("buffer_bursts", 8).commit()
+        assertEquals(8, loaded())
+        saved.edit().putInt("buffer", 2).commit()
+        assertEquals(2, loaded())
+    }
+
+    @Test
     fun newScreenStopsARunningEngine() {
         val engine = FakeSynth().apply { running = true }
         SynthState(engine, null)
