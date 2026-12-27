@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Tandem
+Comment=Two-oscillator synthesizer
+Exec=Tandem
+Icon=tandem
+Categories=AudioVideo;Audio;Music;
+Terminal=false
+StartupWMClass=Tandem

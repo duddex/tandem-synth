@@ -28,7 +28,7 @@ is not affiliated with any hardware maker.
 | `android/` | Kotlin and Compose app, Oboe and NDK |
 | `tests/` | Core, effects, sequencer and processor tests |
 | `docs/` | Screenshots |
-| `assets/` | Fonts (SIL Open Font License) |
+| `assets/` | Fonts (SIL Open Font License) and the desktop icon |
 
 ## Build the desktop app and plugins
 
@@ -44,6 +44,17 @@ ctest --test-dir build -C Release
 Results are in `build/desktop/Tandem_artefacts/`. Linux needs the development
 packages listed in `.github/workflows/build.yml`, and the processor test needs a
 display (`xvfb-run ctest ...`).
+
+### Icon on Linux
+
+Windows and macOS builds carry the icon in the program itself. A Linux program
+cannot, so to get a menu entry with the icon, put `Tandem` somewhere on your
+`PATH` and run:
+
+```sh
+install -Dm644 assets/icon/tandem.png ~/.local/share/icons/hicolor/1024x1024/apps/tandem.png
+install -Dm644 desktop/linux/tandem.desktop ~/.local/share/applications/tandem.desktop
+```
 
 ## Build the Android app
 

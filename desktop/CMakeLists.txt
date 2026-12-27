@@ -28,12 +28,15 @@ juce_add_plugin(Tandem
     NEEDS_MIDI_OUTPUT FALSE
     VST3_CATEGORIES Instrument Synth
     AU_MAIN_TYPE kAudioUnitType_MusicDevice
+    # Becomes the .ico on Windows and .icns on macOS.
+    ICON_BIG "${CMAKE_CURRENT_SOURCE_DIR}/../assets/icon/tandem.png"
     COPY_PLUGIN_AFTER_BUILD FALSE)
 
 juce_add_binary_data(TandemAssets SOURCES
     ../assets/fonts/BarlowCondensed-SemiBold.ttf
     ../assets/fonts/BarlowCondensed-Bold.ttf
-    ../assets/fonts/Michroma-Regular.ttf)
+    ../assets/fonts/Michroma-Regular.ttf
+    ../assets/icon/tandem.png)
 set_target_properties(TandemAssets PROPERTIES POSITION_INDEPENDENT_CODE ON)
 
 target_sources(Tandem PRIVATE

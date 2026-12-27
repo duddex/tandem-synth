@@ -1,5 +1,6 @@
 #include <juce_audio_utils/juce_audio_utils.h>
 #include <juce_audio_plugin_client/Standalone/juce_StandaloneFilterWindow.h>
+#include <BinaryData.h>
 
 namespace
 {
@@ -30,6 +31,13 @@ public:
             juce::Array<juce::StandalonePluginHolder::PluginInOuts>(),
             true /* open every MIDI input, also when plugged in later */);
         window->setVisible (true);
+
+        // For the title bar, and for window managers that ask the window itself
+        // (on Linux nothing else carries the icon).
+        const auto icon = juce::ImageCache::getFromMemory (BinaryData::tandem_png, BinaryData::tandem_pngSize);
+        window->setIcon (icon);
+        if (auto* peer = window->getPeer())
+            peer->setIcon (icon);
     }
 
     void shutdown() override
