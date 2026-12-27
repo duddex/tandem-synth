@@ -1,4 +1,4 @@
-package org.tandemsynth.app
+package com.duddex.tandemsynth
 
 import android.content.res.AssetManager
 import androidx.compose.foundation.text.BasicText

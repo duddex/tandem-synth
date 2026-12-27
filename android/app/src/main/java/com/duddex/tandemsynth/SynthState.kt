@@ -1,4 +1,4 @@
-package org.tandemsynth.app
+package com.duddex.tandemsynth
 
 import android.content.SharedPreferences
 import androidx.compose.runtime.getValue

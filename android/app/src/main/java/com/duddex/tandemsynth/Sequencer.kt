@@ -1,4 +1,4 @@
-package org.tandemsynth.app
+package com.duddex.tandemsynth
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.gestures.awaitEachGesture

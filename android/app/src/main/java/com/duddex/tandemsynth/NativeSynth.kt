@@ -1,4 +1,4 @@
-package org.tandemsynth.app
+package com.duddex.tandemsynth
 
 object NativeSynth : SynthApi {
     init {

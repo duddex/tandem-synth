@@ -32,7 +32,7 @@ const tandem_param_info *info(int p) {
 }
 } // namespace
 
-#define JNI(type, name) extern "C" JNIEXPORT type JNICALL Java_org_tandemsynth_app_NativeSynth_##name
+#define JNI(type, name) extern "C" JNIEXPORT type JNICALL Java_com_duddex_tandemsynth_NativeSynth_##name
 
 JNI(jboolean, start)(JNIEnv *, jobject) { return engine().start(); }
 JNI(void, stop)(JNIEnv *, jobject) { engine().stop(); }

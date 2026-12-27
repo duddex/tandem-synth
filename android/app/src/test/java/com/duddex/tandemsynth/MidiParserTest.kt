@@ -1,4 +1,4 @@
-package org.tandemsynth.app
+package com.duddex.tandemsynth
 
 import org.junit.Assert.assertEquals
 import org.junit.Test

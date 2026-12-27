@@ -1,4 +1,4 @@
-package org.tandemsynth.app
+package com.duddex.tandemsynth
 
 import android.annotation.SuppressLint
 import android.bluetooth.BluetoothDevice

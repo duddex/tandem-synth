@@ -1,4 +1,4 @@
-package org.tandemsynth.app
+package com.duddex.tandemsynth
 
 /** Parameter indices: `tandem_param`, then `tandem_fx_param`, then `tandem_seq_param`. */
 object Param {

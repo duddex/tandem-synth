@@ -16,12 +16,12 @@ val keystoreProps = Properties().apply {
 }
 
 android {
-    namespace = "org.tandemsynth.app"
+    namespace = "com.duddex.tandemsynth"
     compileSdk = 36
     ndkVersion = "28.2.13676358"
 
     defaultConfig {
-        applicationId = "org.tandemsynth.app"
+        applicationId = "com.duddex.tandemsynth"
         minSdk = 24
         targetSdk = 36
         versionCode = 2

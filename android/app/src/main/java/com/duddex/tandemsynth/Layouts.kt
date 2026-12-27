@@ -1,4 +1,4 @@
-package org.tandemsynth.app
+package com.duddex.tandemsynth
 
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.layout

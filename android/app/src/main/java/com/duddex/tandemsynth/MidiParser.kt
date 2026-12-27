@@ -1,4 +1,4 @@
-package org.tandemsynth.app
+package com.duddex.tandemsynth
 
 /**
  * Picks the note-on messages out of a MIDI byte stream. Handles running status,
