@@ -1,0 +1,258 @@
+package org.tandemsynth.app
+
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.displayCutout
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.delay
+
+// The panel is designed on a board of at least 814 x 390 units. The board takes
+// the screen's shape, so the app fills it with no borders.
+private const val MIN_WIDTH = 814
+private const val MIN_HEIGHT = 390
+private const val MARGIN = 10
+
+/** The board's size in units, and where the space beyond the minimum goes. */
+private class BoardSize(val width: Float, val height: Float) {
+    /** Extra width of the left and right panels. */
+    val leftExtra = (width - MIN_WIDTH) * 390 / 674
+    val rightExtra = width - MIN_WIDTH - leftExtra
+    /** Extra height of the panels; the keyboard gets the rest. */
+    val topExtra = (height - MIN_HEIGHT) * 0.4f
+    val keysTop = 248 + topExtra
+}
+
+/** Places a child at board coordinates. */
+private fun Modifier.at(x: Int, y: Int): Modifier = offset(x.dp, y.dp)
+
+private fun Modifier.at(x: Float, y: Float): Modifier = offset(x.dp, y.dp)
+
+/** Places a child of the given width with its top centre at x, y. */
+private fun Modifier.centredAt(x: Int, y: Int, width: Int): Modifier = at(x - width / 2, y).width(width.dp)
+
+/** A group of controls, moved as one. */
+@Composable
+private fun Shifted(dx: Float, dy: Float = 0f, content: @Composable BoxScope.() -> Unit) {
+    Box(Modifier.fillMaxSize().at(dx, dy), content = content)
+}
+
+@Composable
+fun TandemScreen(state: SynthState, onSetup: () -> Unit) {
+    val fonts = rememberFonts()
+    BoxWithConstraints(Modifier.fillMaxSize().background(Enamel)) {
+        val density = LocalDensity.current
+        val direction = LocalLayoutDirection.current
+        // Controls stay clear of a camera cutout; the backgrounds run past it.
+        val cutout = WindowInsets.displayCutout
+        val left = cutout.getLeft(density, direction)
+        val top = cutout.getTop(density)
+        val widthPx = (constraints.maxWidth - left - cutout.getRight(density, direction)).toFloat()
+        val heightPx = (constraints.maxHeight - top - cutout.getBottom(density)).toFloat()
+        // One board unit becomes one dp.
+        val scale = minOf(widthPx / MIN_WIDTH, heightPx / MIN_HEIGHT).takeIf { it > 0f } ?: density.density
+        val board = BoardSize(widthPx / scale, heightPx / scale)
+
+        Canvas(Modifier.fillMaxSize()) {
+            val keys = top + board.keysTop * scale
+            drawRect(Color(0xff0b0b0b), Offset(0f, keys), Size(size.width, size.height - keys))
+            drawRect(Orange, Offset(0f, keys), Size(size.width, 3 * scale))
+        }
+
+        CompositionLocalProvider(LocalDensity provides Density(scale, 1f)) {
+            Box(Modifier.offset { IntOffset(left, top) }) {
+                Board(state, fonts, board, onSetup)
+            }
+        }
+    }
+}
+
+@Composable
+private fun Board(state: SynthState, fonts: Fonts, board: BoardSize, onSetup: () -> Unit) {
+    Box(Modifier.size(board.width.dp, board.height.dp)) {
+        Canvas(Modifier.fillMaxSize()) { drawFrames(board) }
+
+        LaunchedEffect(state.playing) {
+            while (state.playing) {
+                state.followSequencer()
+                delay(15)
+            }
+        }
+
+        val title = when (state.page) {
+            Page.OSCILLATORS -> "OSCILLATORS"
+            Page.EFFECTS -> "TAPE DELAY · REVERB"
+            Page.SEQUENCER -> "SEQUENCER · ROOT ${noteName(state.seqRoot)}"
+        }
+        val leftShift = MARGIN - 23 + board.leftExtra / 2
+        val rightShift = MARGIN - 23 + board.leftExtra + board.rightExtra / 2
+        val lower = board.topExtra / 2
+
+        Shifted(leftShift) { SectionTitle(title, 218, fonts) }
+        Shifted(rightShift) { SectionTitle("FILTER · ENVELOPES", 563, fonts) }
+
+        Shifted(leftShift, lower) {
+            when (state.page) {
+                Page.OSCILLATORS -> {
+                    Oscillator(state, fonts, 1, Param.VCO1_FREQ, 77)
+                    Oscillator(state, fonts, 2, Param.VCO2_FREQ, 181)
+                }
+                Page.EFFECTS -> Effects(state, fonts)
+                Page.SEQUENCER -> Sequencer(state, fonts)
+            }
+        }
+
+        Shifted(rightShift, lower) {
+            Knob(state, Param.CUTOFF, "CUTOFF", 62, 80, fonts, Modifier.centredAt(482, 35, 80))
+            Knob(state, Param.RESONANCE, "RESO", 62, 80, fonts, Modifier.centredAt(563, 35, 80))
+            Knob(state, Param.EG_AMOUNT, "EG AMT", 62, 80, fonts, Modifier.centredAt(644, 35, 80))
+            Knob(state, Param.VCF_ATTACK, "VCF ATT", 54, 68, fonts, Modifier.centredAt(461, 141, 68))
+            Knob(state, Param.VCF_DECAY, "VCF DEC", 54, 68, fonts, Modifier.centredAt(529, 141, 68))
+            Knob(state, Param.VCA_ATTACK, "VCA ATT", 54, 68, fonts, Modifier.centredAt(597, 141, 68))
+            Knob(state, Param.VCA_DECAY, "VCA DEC", 54, 68, fonts, Modifier.centredAt(665, 141, 68))
+        }
+
+        Shifted(board.width - MARGIN - 817, lower) {
+            Label("TANDEM", 13f, fonts.wide, Modifier.centredAt(767, 10, 108), color = Orange, spacing = 2f)
+            Knob(state, Param.VOLUME, "VOLUME", 54, 80, fonts, Modifier.centredAt(767, 31, 80))
+            // Two columns of three. FX lamp: an effect is audible. SETUP lamp: a MIDI
+            // note arrived.
+            fun cell(column: Int, row: Int) = Modifier.at(717 + 51 * column, 116 + 42 * row).size(49.dp, 40.dp)
+            PushButton(
+                if (state.playing) "STOP" else "PLAY", cell(0, 0), fonts,
+                lamp = state.playing, textSize = 11.5f, description = "Play", narrow = true,
+            ) { state.play(!state.playing) }
+            PushButton(
+                "TRIG", cell(1, 0), fonts, lamp = false, textSize = 11.5f, description = "Trigger", narrow = true,
+            ) { state.synth.trigger() }
+            PushButton("HOLD", cell(0, 1), fonts, lamp = state.hold, textSize = 11.5f, narrow = true) {
+                state.toggleHold()
+            }
+            PushButton(
+                "SETUP", cell(1, 1), fonts,
+                lamp = state.midiActive, textSize = 10.5f, description = "MIDI SETUP", narrow = true, onPress = onSetup,
+            )
+            fun show(page: Page) {
+                state.page = if (state.page == page) Page.OSCILLATORS else page
+            }
+            PushButton(
+                "SEQ", cell(0, 2), fonts, lamp = state.page == Page.SEQUENCER, textSize = 11.5f,
+                description = "Sequencer page", narrow = true,
+            ) { show(Page.SEQUENCER) }
+            PushButton(
+                "FX", cell(1, 2), fonts, lamp = state.effectsOn, textSize = 11.5f,
+                description = "Effects page", narrow = true,
+            ) { show(Page.EFFECTS) }
+        }
+
+        // The octave buttons sit centred beside the keys, which reach the edges.
+        val octaveTop = board.keysTop + (board.height - board.keysTop - 122) / 2
+        PushButton("+", Modifier.at(8f, octaveTop).size(48.dp, 46.dp), fonts, textSize = 24f, description = "Octave up") {
+            state.octave += 1
+        }
+        val shift = state.octave
+        Label(
+            "OCT ${if (shift > 0) "+$shift" else shift.toString()}", 12f, fonts.condensed,
+            Modifier.at(2f, octaveTop + 54).width(60.dp),
+        )
+        PushButton(
+            "−", Modifier.at(8f, octaveTop + 76).size(48.dp, 46.dp), fonts,
+            textSize = 24f, description = "Octave down",
+        ) { state.octave -= 1 }
+        val keys = board.keysTop + 7
+        Keyboard(state, Modifier.at(62f, keys).size((board.width - 62).dp, (board.height - keys).dp))
+    }
+}
+
+@Composable
+private fun SectionTitle(title: String, centreX: Int, fonts: Fonts) {
+    Box(Modifier.centredAt(centreX, 2, 200), contentAlignment = Alignment.TopCenter) {
+        Label(
+            title, 9f, fonts.wide,
+            Modifier.background(Enamel), color = Orange, spacing = 1.8f,
+        )
+    }
+}
+
+@Composable
+private fun Oscillator(state: SynthState, fonts: Fonts, number: Int, base: Int, centreY: Int) {
+    val wave = base + (Param.VCO1_WAVE - Param.VCO1_FREQ)
+    val level = base + (Param.VCO1_LEVEL - Param.VCO1_FREQ)
+    val divide = base + (Param.VCO1_PWM_DIVIDE - Param.VCO1_FREQ)
+
+    RowName("VCO $number", centreY, fonts)
+    Knob(state, base, "FREQUENCY", 62, 70, fonts, Modifier.centredAt(101, centreY - 45, 70))
+    WaveSwitch(state, wave, fonts, Modifier.at(141, centreY - 26))
+    Knob(state, level, "LEVEL", 52, 58, fonts, Modifier.centredAt(297, centreY - 40, 58))
+    Knob(
+        state, divide, "PWM ÷", 52, 58, fonts, Modifier.centredAt(359, centreY - 40, 58),
+        dimmed = state.value(wave).toInt() != WAVE_PWM,
+    )
+}
+
+/** Name written up the left edge of a row. */
+@Composable
+private fun RowName(name: String, centreY: Int, fonts: Fonts) {
+    Box(Modifier.at(26, centreY - 40).size(52.dp, 80.dp), contentAlignment = Alignment.Center) {
+        Label(name, 10f, fonts.wide, Modifier.rotateLayout(), spacing = 1.6f)
+    }
+}
+
+/** The effects page, in place of the oscillators. */
+@Composable
+private fun Effects(state: SynthState, fonts: Fonts) {
+    @Composable
+    fun FxKnob(param: Int, label: String, column: Int, rowCentre: Int, dimmed: Boolean = false, readout: String? = null) {
+        Knob(
+            state, param, label, 52, 66, fonts, Modifier.centredAt(108 + 66 * column, rowCentre - 40, 66),
+            dimmed = dimmed, readoutOverride = readout,
+        )
+    }
+    // A synced delay takes its time from the sequencer's tempo.
+    val synced = state.value(Param.DELAY_SYNC) >= 0.5f
+
+    RowName("DELAY", 77, fonts)
+    FxKnob(Param.DELAY_SYNC, "SYNC", 0, 77)
+    FxKnob(Param.DELAY_TIME, "TIME", 1, 77, dimmed = synced, readout = if (synced) "synced" else null)
+    FxKnob(Param.DELAY_REPEATS, "REPEATS", 2, 77)
+    FxKnob(Param.DELAY_WOW, "WOW", 3, 77)
+    FxKnob(Param.DELAY_MIX, "MIX", 4, 77)
+
+    RowName("REVERB", 181, fonts)
+    FxKnob(Param.REVERB_DECAY, "DECAY", 0, 181)
+    FxKnob(Param.REVERB_TONE, "TONE", 1, 181)
+    FxKnob(Param.REVERB_MIX, "MIX", 4, 181) // under the delay's mix
+}
+
+private fun DrawScope.drawFrames(board: BoardSize) {
+    val unit = 1.dp.toPx()
+    val height = (232 + board.topExtra) * unit
+    fun frame(x: Float, width: Float) = drawRoundRect(
+        Frame, Offset(x * unit, 9 * unit), Size(width * unit, height),
+        CornerRadius(8 * unit), style = Stroke(1.5f * unit),
+    )
+    frame(MARGIN.toFloat(), 390 + board.leftExtra)
+    frame(MARGIN + 398 + board.leftExtra, 284 + board.rightExtra)
+}
