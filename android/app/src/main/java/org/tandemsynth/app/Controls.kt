@@ -65,11 +65,12 @@ fun Knob(
     fonts: Fonts,
     modifier: Modifier = Modifier,
     dimmed: Boolean = false,
+    readoutOverride: String? = null,
 ) {
     val synth = state.synth
     val value = state.value(param)
     val position = synth.toNormalised(param, value)
-    val readout = synth.format(param, value)
+    val readout = readoutOverride ?: synth.format(param, value)
     val name = remember(param) { synth.paramName(param) }
 
     Column(modifier.width(width.dp), horizontalAlignment = Alignment.CenterHorizontally) {

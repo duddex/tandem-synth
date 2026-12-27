@@ -21,6 +21,10 @@ if(TANDEM_BUILD_TESTS)
     target_link_libraries(test_fx PRIVATE tandem_fx)
     add_test(NAME fx COMMAND test_fx)
 
+    add_executable(test_seq tests/test_seq.c)
+    target_link_libraries(test_seq PRIVATE tandem_fx)
+    add_test(NAME seq COMMAND test_seq)
+
     add_executable(render_demo tools/render_demo.c)
     target_link_libraries(render_demo PRIVATE tandem_core)
 endif()

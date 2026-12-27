@@ -9,7 +9,9 @@
 
 #define SMOOTHING_SECONDS 0.02
 #define TAPE_INERTIA_SECONDS 0.12 /* time changes glide, bending the pitch */
-#define MAX_DELAY_SECONDS 1.2
+#define MAX_FREE_SECONDS 1.2
+#define TAPE_SECONDS 2.05 /* a half note at 60 BPM */
+#define SYNC_COUNT 9
 #define MAX_FEEDBACK 1.1 /* above unity the echoes build up, held by the saturation */
 #define HEAD_LOWPASS_HZ 3500.0
 #define HEAD_HIGHPASS_HZ 120.0
@@ -32,16 +34,25 @@ static const double diffuser_gain[DIFFUSERS] = { 0.70, 0.70, 0.625, 0.625 };
 static const double left_sign[LINES] = { 1, -1, 1, -1, 1, -1, 1, -1 };
 static const double right_sign[LINES] = { 1, 1, -1, -1, 1, 1, -1, -1 };
 
+/* Note values in quarter notes, shortest first; 0 is the free setting. */
+static const double sync_beats[SYNC_COUNT] = {
+    0.0, 0.25, 1.0 / 3.0, 0.5, 2.0 / 3.0, 0.75, 1.0, 1.5, 2.0
+};
+static const char *const sync_names[SYNC_COUNT] = {
+    "Free", "1/16", "1/8 tri", "1/8", "1/4 tri", "1/8 dot", "1/4", "1/4 dot", "1/2"
+};
+
 /* ---- Parameters ---- */
 
 static const tandem_param_info infos[TANDEM_FX_PARAM_COUNT] = {
-    { "fx_delay_time", "Delay Time", 0.04f, (float)MAX_DELAY_SECONDS, 0.35f, TANDEM_CURVE_LOG },
+    { "fx_delay_time", "Delay Time", 0.04f, (float)MAX_FREE_SECONDS, 0.35f, TANDEM_CURVE_LOG },
     { "fx_delay_repeats", "Delay Repeats", 0.0f, 1.0f, 0.4f, TANDEM_CURVE_LINEAR },
     { "fx_delay_wow", "Delay Wow", 0.0f, 1.0f, 0.3f, TANDEM_CURVE_LINEAR },
     { "fx_delay_mix", "Delay Mix", 0.0f, 1.0f, 0.0f, TANDEM_CURVE_LINEAR },
     { "fx_reverb_decay", "Reverb Decay", 0.3f, 12.0f, 2.5f, TANDEM_CURVE_LOG },
     { "fx_reverb_tone", "Reverb Tone", 1000.0f, 12000.0f, 5000.0f, TANDEM_CURVE_LOG },
     { "fx_reverb_mix", "Reverb Mix", 0.0f, 1.0f, 0.0f, TANDEM_CURVE_LINEAR },
+    { "fx_delay_sync", "Delay Sync", 0.0f, SYNC_COUNT - 1, 5.0f, TANDEM_CURVE_STEPPED }, /* dotted eighth */
 };
 
 const tandem_param_info *tandem_fx_get_param_info(int param)
@@ -80,6 +91,8 @@ float tandem_fx_param_from_normalised(int param, float normalised)
         value = info->min_value * powf(info->max_value / info->min_value, normalised);
     else
         value = info->min_value + normalised * (info->max_value - info->min_value);
+    if (info->curve == TANDEM_CURVE_STEPPED)
+        value = floorf(value + 0.5f);
     return clampf(value, info->min_value, info->max_value);
 }
 
@@ -93,7 +106,9 @@ void tandem_fx_param_format(int param, float value, char *text, size_t size)
         return;
     value = clampf(value, info->min_value, info->max_value);
 
-    if (param == TANDEM_FX_DELAY_TIME || param == TANDEM_FX_REVERB_DECAY) {
+    if (param == TANDEM_FX_DELAY_SYNC) {
+        snprintf(text, size, "%s", sync_names[(int)(value + 0.5f)]);
+    } else if (param == TANDEM_FX_DELAY_TIME || param == TANDEM_FX_REVERB_DECAY) {
         if (value < 0.9995f)
             snprintf(text, size, "%d ms", (int)(value * 1000.0f + 0.5f));
         else
@@ -119,6 +134,7 @@ typedef struct ring {
 struct tandem_fx {
     double rate;
     float param[TANDEM_FX_PARAM_COUNT];
+    float tempo;
     double smooth_coef, inertia_coef;
 
     /* current values of the gliding controls */
@@ -195,7 +211,7 @@ tandem_fx *tandem_fx_create(double sample_rate)
         return NULL;
     fx->rate = sample_rate;
 
-    ok = ring_alloc(&fx->tape, (int)((MAX_DELAY_SECONDS + 0.05) * sample_rate) + 8);
+    ok = ring_alloc(&fx->tape, (int)(TAPE_SECONDS * sample_rate) + 8);
     for (i = 0; i < DIFFUSERS; ++i)
         ok &= ring_alloc(&fx->diffuser[i], (int)(diffuser_seconds[i] * sample_rate));
     for (i = 0; i < LINES; ++i)
@@ -207,6 +223,7 @@ tandem_fx *tandem_fx_create(double sample_rate)
 
     for (i = 0; i < TANDEM_FX_PARAM_COUNT; ++i)
         fx->param[i] = infos[i].default_value;
+    fx->tempo = 110.0f;
     fx->smooth_coef = 1.0 - exp(-1.0 / (SMOOTHING_SECONDS * sample_rate));
     fx->inertia_coef = 1.0 - exp(-1.0 / (TAPE_INERTIA_SECONDS * sample_rate));
     fx->lowpass_coef = 1.0 - exp(-2.0 * PI * HEAD_LOWPASS_HZ / sample_rate);
@@ -229,6 +246,29 @@ void tandem_fx_destroy(tandem_fx *fx)
     free(fx);
 }
 
+float tandem_fx_sync_seconds(int sync, float bpm)
+{
+    if (sync <= 0 || sync >= SYNC_COUNT || !(bpm > 0.0f))
+        return 0.0f;
+    return (float)(sync_beats[sync] * 60.0 / bpm);
+}
+
+static double delay_target(const tandem_fx *fx)
+{
+    double seconds = tandem_fx_sync_seconds((int)fx->param[TANDEM_FX_DELAY_SYNC], fx->tempo);
+    if (seconds <= 0.0)
+        seconds = fx->param[TANDEM_FX_DELAY_TIME];
+    if (seconds > TAPE_SECONDS - 0.04)
+        seconds = TAPE_SECONDS - 0.04;
+    return seconds * fx->rate;
+}
+
+void tandem_fx_set_tempo(tandem_fx *fx, float bpm)
+{
+    if (bpm >= 20.0f && bpm <= 400.0f)
+        fx->tempo = bpm;
+}
+
 static void ring_clear(ring *r)
 {
     memset(r->data, 0, (size_t)r->size * sizeof *r->data);
@@ -238,7 +278,7 @@ static void ring_clear(ring *r)
 void tandem_fx_reset(tandem_fx *fx)
 {
     int i;
-    fx->delay_samples = fx->param[TANDEM_FX_DELAY_TIME] * fx->rate;
+    fx->delay_samples = delay_target(fx);
     fx->repeats = fx->param[TANDEM_FX_DELAY_REPEATS];
     fx->wow = fx->param[TANDEM_FX_DELAY_WOW];
     fx->delay_mix = fx->param[TANDEM_FX_DELAY_MIX];
@@ -260,6 +300,8 @@ void tandem_fx_set_param(tandem_fx *fx, int param, float value)
     if (info == NULL || value != value)
         return;
     value = clampf(value, info->min_value, info->max_value);
+    if (info->curve == TANDEM_CURVE_STEPPED)
+        value = floorf(value + 0.5f);
     if (value == fx->param[param])
         return;
     fx->param[param] = value;
@@ -347,13 +389,13 @@ static void reverb(tandem_fx *fx, double in, double *left, double *right)
 
 void tandem_fx_process(tandem_fx *fx, const float *in, float *out, int frames)
 {
-    const double delay_target = fx->param[TANDEM_FX_DELAY_TIME] * fx->rate;
+    const double target = delay_target(fx);
     int n;
 
     for (n = 0; n < frames; ++n) {
         double echo, mono, left, right;
 
-        fx->delay_samples += (delay_target - fx->delay_samples) * fx->inertia_coef;
+        fx->delay_samples += (target - fx->delay_samples) * fx->inertia_coef;
         fx->repeats += (fx->param[TANDEM_FX_DELAY_REPEATS] - fx->repeats) * fx->smooth_coef;
         fx->wow += (fx->param[TANDEM_FX_DELAY_WOW] - fx->wow) * fx->smooth_coef;
         fx->delay_mix = flush(fx->delay_mix + (fx->param[TANDEM_FX_DELAY_MIX] - fx->delay_mix) * fx->smooth_coef);

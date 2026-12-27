@@ -76,8 +76,9 @@ class MainActivity : ComponentActivity() {
         NativeSynth.start()
     }
 
-    // Audio stops in the background.
+    // Audio and sequencer stop in the background.
     override fun onStop() {
+        state.play(false)
         state.save()
         NativeSynth.stop()
         super.onStop()

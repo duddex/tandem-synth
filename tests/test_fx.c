@@ -18,6 +18,7 @@ static tandem_fx *make(float delay_mix, float reverb_mix)
     tandem_fx_set_param(fx, TANDEM_FX_DELAY_MIX, delay_mix);
     tandem_fx_set_param(fx, TANDEM_FX_REVERB_MIX, reverb_mix);
     tandem_fx_set_param(fx, TANDEM_FX_DELAY_WOW, 0.0f);
+    tandem_fx_set_param(fx, TANDEM_FX_DELAY_SYNC, 0.0f);
     tandem_fx_reset(fx);
     return fx;
 }
@@ -64,6 +65,30 @@ static void test_echo_timing(void)
     CHECK(peak(SR / 4 * 2 - 100, SR / 4 * 2 + 400) > 0.01, "no second echo");
     CHECK(peak(2000, SR / 4 - 100) < 1e-6, "sound before the first echo");
     tandem_fx_destroy(fx);
+}
+
+static void test_sync(void)
+{
+    /* setting, tempo, expected seconds */
+    static const float cases[][3] = {
+        { 5, 120, 0.375f }, { 5, 90, 0.5f }, { 3, 120, 0.25f }, { 2, 100, 0.2f }, { 8, 60, 2.0f }
+    };
+    int c;
+    for (c = 0; c < 5; ++c) {
+        tandem_fx *fx = make(0.5f, 0.0f);
+        const int expected = (int)(cases[c][2] * SR + 0.5f);
+        int i, first = -1;
+        tandem_fx_set_param(fx, TANDEM_FX_DELAY_SYNC, cases[c][0]);
+        tandem_fx_set_tempo(fx, cases[c][1]);
+        tandem_fx_reset(fx);
+        impulse();
+        tandem_fx_process(fx, in, out, SR * 3);
+        for (i = 100; i < SR * 3 && first < 0; ++i)
+            if (fabs(out[2 * i]) > 0.02) first = i;
+        CHECK(abs(first - expected) < SR / 500, "sync %g at %g BPM: echo at %d, expected %d",
+              cases[c][0], cases[c][1], first, expected);
+        tandem_fx_destroy(fx);
+    }
 }
 
 static void test_repeats(void)
@@ -184,6 +209,7 @@ int main(void)
 {
     test_bypass();
     test_echo_timing();
+    test_sync();
     test_repeats();
     test_reverb();
     test_reverb_level();

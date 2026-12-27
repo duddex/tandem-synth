@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
@@ -24,6 +25,7 @@ import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.delay
 
 // The screen is laid out on an 844 x 390 board and scaled to fit the phone.
 private const val BOARD_WIDTH = 844
@@ -62,14 +64,28 @@ private fun Board(state: SynthState, fonts: Fonts, onSetup: () -> Unit) {
     Box(Modifier.size(BOARD_WIDTH.dp, BOARD_HEIGHT.dp).clipToBounds()) {
         Canvas(Modifier.fillMaxSize()) { drawBoard() }
 
-        SectionTitle(if (state.showEffects) "TAPE DELAY · REVERB" else "OSCILLATORS", 218, fonts)
+        LaunchedEffect(state.playing) {
+            while (state.playing) {
+                state.followSequencer()
+                delay(15)
+            }
+        }
+
+        val title = when (state.page) {
+            Page.OSCILLATORS -> "OSCILLATORS"
+            Page.EFFECTS -> "TAPE DELAY · REVERB"
+            Page.SEQUENCER -> "SEQUENCER · ROOT ${noteName(state.seqRoot)}"
+        }
+        SectionTitle(title, 218, fonts)
         SectionTitle("FILTER · ENVELOPES", 563, fonts)
 
-        if (state.showEffects) {
-            Effects(state, fonts)
-        } else {
-            Oscillator(state, fonts, 1, Param.VCO1_FREQ, 77)
-            Oscillator(state, fonts, 2, Param.VCO2_FREQ, 181)
+        when (state.page) {
+            Page.OSCILLATORS -> {
+                Oscillator(state, fonts, 1, Param.VCO1_FREQ, 77)
+                Oscillator(state, fonts, 2, Param.VCO2_FREQ, 181)
+            }
+            Page.EFFECTS -> Effects(state, fonts)
+            Page.SEQUENCER -> Sequencer(state, fonts)
         }
 
         Knob(state, Param.CUTOFF, "CUTOFF", 62, 80, fonts, Modifier.centredAt(482, 35, 80))
@@ -82,21 +98,34 @@ private fun Board(state: SynthState, fonts: Fonts, onSetup: () -> Unit) {
 
         Label("TANDEM", 13f, fonts.wide, Modifier.centredAt(767, 10, 108), color = Orange, spacing = 2f)
         Knob(state, Param.VOLUME, "VOLUME", 54, 80, fonts, Modifier.centredAt(767, 31, 80))
-        PushButton("TRIG", Modifier.at(717, 117).size(100.dp, 44.dp), fonts, lamp = false, description = "Trigger") {
-            state.synth.trigger()
-        }
-        PushButton("HOLD", Modifier.at(717, 164).size(100.dp, 44.dp), fonts, lamp = state.hold) {
+        // Two columns of three. FX lamp: an effect is audible. SETUP lamp: a MIDI
+        // note arrived.
+        fun cell(column: Int, row: Int) = Modifier.at(717 + 51 * column, 116 + 42 * row).size(49.dp, 40.dp)
+        PushButton(
+            if (state.playing) "STOP" else "PLAY", cell(0, 0), fonts,
+            lamp = state.playing, textSize = 11.5f, description = "Play", narrow = true,
+        ) { state.play(!state.playing) }
+        PushButton(
+            "TRIG", cell(1, 0), fonts, lamp = false, textSize = 11.5f, description = "Trigger", narrow = true,
+        ) { state.synth.trigger() }
+        PushButton("HOLD", cell(0, 1), fonts, lamp = state.hold, textSize = 11.5f, narrow = true) {
             state.toggleHold()
         }
-        // FX lamp: an effect is audible. SETUP lamp: a MIDI note arrived.
         PushButton(
-            "FX", Modifier.at(717, 210).size(49.dp, 31.dp), fonts,
-            lamp = state.effectsOn, textSize = 11.5f, description = "Effects page", narrow = true,
-        ) { state.showEffects = !state.showEffects }
-        PushButton(
-            "SETUP", Modifier.at(768, 210).size(49.dp, 31.dp), fonts,
+            "SETUP", cell(1, 1), fonts,
             lamp = state.midiActive, textSize = 10.5f, description = "MIDI SETUP", narrow = true, onPress = onSetup,
         )
+        fun show(page: Page) {
+            state.page = if (state.page == page) Page.OSCILLATORS else page
+        }
+        PushButton(
+            "SEQ", cell(0, 2), fonts, lamp = state.page == Page.SEQUENCER, textSize = 11.5f,
+            description = "Sequencer page", narrow = true,
+        ) { show(Page.SEQUENCER) }
+        PushButton(
+            "FX", cell(1, 2), fonts, lamp = state.effectsOn, textSize = 11.5f,
+            description = "Effects page", narrow = true,
+        ) { show(Page.EFFECTS) }
 
         PushButton("+", Modifier.at(16, 260).size(48.dp, 46.dp), fonts, textSize = 24f, description = "Octave up") {
             state.octave += 1
@@ -151,20 +180,26 @@ private fun RowName(name: String, centreY: Int, fonts: Fonts) {
 @Composable
 private fun Effects(state: SynthState, fonts: Fonts) {
     @Composable
-    fun FxKnob(param: Int, label: String, column: Int, rowCentre: Int) {
-        Knob(state, param, label, 58, 80, fonts, Modifier.centredAt(119 + 82 * column, rowCentre - 43, 80))
+    fun FxKnob(param: Int, label: String, column: Int, rowCentre: Int, dimmed: Boolean = false, readout: String? = null) {
+        Knob(
+            state, param, label, 52, 66, fonts, Modifier.centredAt(108 + 66 * column, rowCentre - 40, 66),
+            dimmed = dimmed, readoutOverride = readout,
+        )
     }
+    // A synced delay takes its time from the sequencer's tempo.
+    val synced = state.value(Param.DELAY_SYNC) >= 0.5f
 
     RowName("DELAY", 77, fonts)
-    FxKnob(Param.DELAY_TIME, "TIME", 0, 77)
-    FxKnob(Param.DELAY_REPEATS, "REPEATS", 1, 77)
-    FxKnob(Param.DELAY_WOW, "WOW", 2, 77)
-    FxKnob(Param.DELAY_MIX, "MIX", 3, 77)
+    FxKnob(Param.DELAY_SYNC, "SYNC", 0, 77)
+    FxKnob(Param.DELAY_TIME, "TIME", 1, 77, dimmed = synced, readout = if (synced) "synced" else null)
+    FxKnob(Param.DELAY_REPEATS, "REPEATS", 2, 77)
+    FxKnob(Param.DELAY_WOW, "WOW", 3, 77)
+    FxKnob(Param.DELAY_MIX, "MIX", 4, 77)
 
     RowName("REVERB", 181, fonts)
     FxKnob(Param.REVERB_DECAY, "DECAY", 0, 181)
     FxKnob(Param.REVERB_TONE, "TONE", 1, 181)
-    FxKnob(Param.REVERB_MIX, "MIX", 3, 181) // under the delay's mix
+    FxKnob(Param.REVERB_MIX, "MIX", 4, 181) // under the delay's mix
 }
 
 private fun DrawScope.drawWood(origin: Offset, area: Size, unit: Float) {

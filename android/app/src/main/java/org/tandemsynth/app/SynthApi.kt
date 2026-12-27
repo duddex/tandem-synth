@@ -1,6 +1,6 @@
 package org.tandemsynth.app
 
-/** Parameter indices: `tandem_param` of the synth core, then `tandem_fx_param`. */
+/** Parameter indices: `tandem_param`, then `tandem_fx_param`, then `tandem_seq_param`. */
 object Param {
     const val VCO1_FREQ = 0
     const val VCO1_WAVE = 1
@@ -26,8 +26,16 @@ object Param {
     const val REVERB_DECAY = 20
     const val REVERB_TONE = 21
     const val REVERB_MIX = 22
-    const val COUNT = 23
+    const val DELAY_SYNC = 23
+
+    const val TEMPO = 24
+    const val STEP_RATE = 25
+    const val LOOP_LENGTH = 26
+    const val COUNT = 27
 }
+
+const val SEQ_STEPS = 16
+const val SEQ_MAX_OFFSET = 24
 
 const val WAVE_PWM = 2
 
@@ -37,6 +45,12 @@ interface SynthApi {
     fun noteOn(note: Int)
     fun trigger()
     fun setHold(hold: Boolean)
+    fun setPlaying(playing: Boolean)
+    fun setStep(step: Int, offset: Int, on: Boolean)
+    /** The sounding step, or -1 when stopped. */
+    fun seqPosition(): Int
+    /** The note the step offsets count from; keys move it while playing. */
+    fun seqRoot(): Int
 
     fun paramId(param: Int): String
     fun paramName(param: Int): String

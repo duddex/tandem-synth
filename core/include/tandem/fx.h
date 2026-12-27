@@ -20,6 +20,7 @@ typedef enum tandem_fx_param {
     TANDEM_FX_REVERB_DECAY,
     TANDEM_FX_REVERB_TONE,
     TANDEM_FX_REVERB_MIX,
+    TANDEM_FX_DELAY_SYNC, /* 0 = free, otherwise a note value at the tempo */
     TANDEM_FX_PARAM_COUNT
 } tandem_fx_param;
 
@@ -29,6 +30,10 @@ float tandem_fx_param_to_normalised(int param, float value);
 float tandem_fx_param_from_normalised(int param, float normalised);
 void tandem_fx_param_format(int param, float value, char *text, size_t size);
 
+/* Echo time of a sync setting at a tempo in quarter notes per minute, or 0 for
+ * the free setting. */
+float tandem_fx_sync_seconds(int sync, float bpm);
+
 typedef struct tandem_fx tandem_fx;
 
 tandem_fx *tandem_fx_create(double sample_rate);
@@ -36,6 +41,8 @@ void tandem_fx_destroy(tandem_fx *fx);
 /* Empties delay and reverb and applies parameter values without gliding. */
 void tandem_fx_reset(tandem_fx *fx);
 void tandem_fx_set_param(tandem_fx *fx, int param, float value);
+/* Used by the synced delay settings. */
+void tandem_fx_set_tempo(tandem_fx *fx, float bpm);
 
 /* Mono in, interleaved stereo out (2 * frames values). With both mix controls
  * at zero the input passes through unchanged. */

@@ -9,6 +9,14 @@ import androidx.compose.runtime.setValue
 
 const val MAX_OCTAVE_SHIFT = 2
 
+/** What covers the oscillator section. */
+enum class Page { OSCILLATORS, EFFECTS, SEQUENCER }
+
+data class Step(val offset: Int, val on: Boolean)
+
+private val DEFAULT_PATTERN = listOf<Int?>(0, 0, 12, null, 7, 0, 3, null, 0, 0, 12, 10, 7, null, -5, 3)
+    .map { if (it == null) Step(0, false) else Step(it, true) }
+
 /** Panel state, kept in step with the engine and saved between runs. */
 class SynthState(val synth: SynthApi, private val preferences: SharedPreferences?) {
     private val values = List(Param.COUNT) { mutableFloatStateOf(synth.paramDefault(it)) }
@@ -21,8 +29,14 @@ class SynthState(val synth: SynthApi, private val preferences: SharedPreferences
         set(shift) {
             octaveState = shift.coerceIn(-MAX_OCTAVE_SHIFT, MAX_OCTAVE_SHIFT)
         }
-    /** Whether the effects page covers the oscillators. */
-    var showEffects by mutableStateOf(false)
+    var page by mutableStateOf(Page.OSCILLATORS)
+    private val stepValues = List(SEQ_STEPS) { mutableStateOf(DEFAULT_PATTERN[it]) }
+    var playing by mutableStateOf(false)
+        private set
+    var seqPosition by mutableIntStateOf(-1)
+        private set
+    var seqRoot by mutableIntStateOf(48)
+        private set
     val effectsOn: Boolean
         get() = value(Param.DELAY_MIX) > 0f || value(Param.REVERB_MIX) > 0f
     var midiActive by mutableStateOf(false)
@@ -33,12 +47,42 @@ class SynthState(val synth: SynthApi, private val preferences: SharedPreferences
             for (i in 0 until Param.COUNT) {
                 values[i].floatValue = saved.getFloat(synth.paramId(i), values[i].floatValue)
             }
+            saved.getString("steps", null)?.split(",")?.forEachIndexed { i, text ->
+                val code = text.toIntOrNull()
+                if (i < SEQ_STEPS && code != null) {
+                    stepValues[i].value = Step((code shr 1).coerceIn(-SEQ_MAX_OFFSET, SEQ_MAX_OFFSET), code and 1 == 1)
+                }
+            }
             octave = saved.getInt("octave", 0)
             bufferBursts = saved.getInt("buffer_bursts", 2)
         }
         for (i in 0 until Param.COUNT) synth.setParam(i, values[i].floatValue)
-        // The engine outlives the screen; a new screen starts with Hold off.
+        for (i in 0 until SEQ_STEPS) send(i)
+        // The engine outlives the screen; a new screen starts stopped, Hold off.
         synth.setHold(false)
+        synth.setPlaying(false)
+        seqRoot = synth.seqRoot()
+    }
+
+    fun step(index: Int): Step = stepValues[index].value
+
+    fun setStep(index: Int, step: Step) {
+        stepValues[index].value = step.copy(offset = step.offset.coerceIn(-SEQ_MAX_OFFSET, SEQ_MAX_OFFSET))
+        send(index)
+    }
+
+    private fun send(index: Int) = step(index).let { synth.setStep(index, it.offset, it.on) }
+
+    fun play(start: Boolean) {
+        playing = start
+        synth.setPlaying(start)
+        if (!start) seqPosition = -1
+    }
+
+    /** Reads back what the audio thread is doing. */
+    fun followSequencer() {
+        seqPosition = if (playing) synth.seqPosition() else -1
+        seqRoot = synth.seqRoot()
     }
 
     fun value(param: Int): Float = values[param].floatValue
@@ -56,6 +100,7 @@ class SynthState(val synth: SynthApi, private val preferences: SharedPreferences
     fun save() {
         val editor = preferences?.edit() ?: return
         for (i in 0 until Param.COUNT) editor.putFloat(synth.paramId(i), values[i].floatValue)
+        editor.putString("steps", (0 until SEQ_STEPS).joinToString(",") { "${step(it).offset * 2 + if (step(it).on) 1 else 0}" })
         editor.putInt("octave", octave).putInt("buffer_bursts", bufferBursts).apply()
     }
 }

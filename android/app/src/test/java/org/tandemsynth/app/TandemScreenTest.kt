@@ -24,13 +24,17 @@ private class FakeSynth : SynthApi {
     val notes = mutableListOf<Int>()
     var triggers = 0
     var held = false
+    var running = false
+    var position = -1
+    val steps = arrayOfNulls<Step>(SEQ_STEPS)
 
-    private fun stepped(p: Int) =
-        p == Param.VCO1_WAVE || p == Param.VCO2_WAVE || p == Param.VCO1_PWM_DIVIDE || p == Param.VCO2_PWM_DIVIDE
+    private fun stepped(p: Int) = p == Param.VCO1_WAVE || p == Param.VCO2_WAVE || p == Param.VCO1_PWM_DIVIDE ||
+        p == Param.VCO2_PWM_DIVIDE || p == Param.DELAY_SYNC
 
     private fun max(p: Int) = when (p) {
         Param.VCO1_WAVE, Param.VCO2_WAVE -> 2f
         Param.VCO1_PWM_DIVIDE, Param.VCO2_PWM_DIVIDE -> 16f
+        Param.DELAY_SYNC -> 8f
         else -> 1f
     }
 
@@ -40,6 +44,10 @@ private class FakeSynth : SynthApi {
     override fun noteOn(note: Int) { notes.add(note) }
     override fun trigger() { ++triggers }
     override fun setHold(hold: Boolean) { held = hold }
+    override fun setPlaying(playing: Boolean) { running = playing }
+    override fun setStep(step: Int, offset: Int, on: Boolean) { steps[step] = Step(offset, on) }
+    override fun seqPosition() = position
+    override fun seqRoot() = 48
     override fun paramId(param: Int) = "p$param"
     override fun paramName(param: Int) = "param $param"
     override fun paramDefault(param: Int) = if (param == Param.VCO1_PWM_DIVIDE || param == Param.VCO2_PWM_DIVIDE) 2f else 0f
@@ -104,6 +112,59 @@ class TandemScreenTest {
         node("Effects page").performTouchInput { advanceEventTime(1000); click() }
         node("param ${Param.VCO1_FREQ}").assertExists()
         compose.runOnIdle { assertTrue("effects stay on when the page closes", state.effectsOn) }
+    }
+
+    @Test
+    fun sequencerStepsToggleAndDragToPitch() {
+        node("Sequencer page").performTouchInput { click() }
+        node("param ${Param.VCO1_FREQ}").assertDoesNotExist()
+        node("param ${Param.CUTOFF}").assertExists()
+        node("param ${Param.TEMPO}").assertExists()
+        compose.runOnIdle { assertEquals("pattern reaches the engine", Step(12, true), synth.steps[2]) }
+
+        node("Step 3").performTouchInput { click() }
+        compose.runOnIdle { assertEquals(Step(12, false), synth.steps[2]) }
+        node("Step 3").performTouchInput { advanceEventTime(500); click() }
+        compose.runOnIdle { assertEquals(Step(12, true), synth.steps[2]) }
+
+        // Dragging raises the pitch without toggling, and switches a rest on.
+        node("Step 4").performTouchInput {
+            down(center)
+            repeat(10) { moveBy(Offset(0f, -8f)) }
+            up()
+        }
+        compose.runOnIdle {
+            val step = synth.steps[3]!!
+            assertTrue(step.toString(), step.on && step.offset > 3)
+        }
+        node("Step 1").performTouchInput {
+            down(center)
+            repeat(100) { moveBy(Offset(0f, 8f)) }
+            up()
+        }
+        compose.runOnIdle { assertEquals(Step(-SEQ_MAX_OFFSET, true), synth.steps[0]) }
+    }
+
+    @Test
+    fun playStartsAndStopsFromAnyPage() {
+        node("Play").performTouchInput { click() }
+        compose.runOnIdle { assertTrue(synth.running) }
+        node("Sequencer page").performTouchInput { click() }
+        synth.position = 5
+        compose.mainClock.advanceTimeBy(100)
+        compose.runOnIdle { assertEquals(5, state.seqPosition) }
+        node("Play").performTouchInput { advanceEventTime(500); click() }
+        compose.runOnIdle {
+            assertTrue(!synth.running)
+            assertEquals(-1, state.seqPosition)
+        }
+    }
+
+    @Test
+    fun newScreenStopsARunningEngine() {
+        val engine = FakeSynth().apply { running = true }
+        SynthState(engine, null)
+        assertTrue(!engine.running)
     }
 
     @Test

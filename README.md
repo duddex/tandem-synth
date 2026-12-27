@@ -9,10 +9,10 @@ is not affiliated with any hardware maker.
 
 | Folder | Contents |
 |---|---|
-| `core/` | Sound engine in C99, shared by every build; effects used by Android only |
+| `core/` | Sound engine in C99, shared by every build; effects and sequencer used by Android only |
 | `desktop/` | JUCE 9 standalone app, VST3 and AU |
 | `android/` | Kotlin and Compose app, Oboe and NDK |
-| `tests/` | Core, effects and processor tests |
+| `tests/` | Core, effects, sequencer and processor tests |
 | `assets/` | Fonts (SIL Open Font License) |
 
 ## Build the desktop app and plugins
@@ -59,10 +59,20 @@ Android can shift it by up to two octaves. Plugins use the host's MIDI.
 
 ## Effects (Android only)
 
-The **FX** button swaps the oscillators for a tape delay (time, repeats, wow,
-mix) into a stereo reverb (decay, tone, mix). Both mixes start at zero, which
+The **FX** button swaps the oscillators for a tape delay (sync, time, repeats,
+wow, mix) into a stereo reverb (decay, tone, mix). Both mixes start at zero, which
 leaves the synth's sound unchanged. Repeats above about 90 % build up on
-their own. Changing the time glides like a tape machine.
+their own. Changing the time glides like a tape machine. With sync at anything
+but Free, the delay follows the sequencer's tempo (dotted eighth by default).
+
+## Sequencer (Android only)
+
+The **SEQ** button swaps the oscillators for 16 steps with tempo, step length
+(1/4, 1/8, 1/16) and loop length. Tap a step to switch it on or off and drag it
+up or down for its pitch, up to two octaves each way. **PLAY** works from every
+page. While it runs, keys and MIDI notes move the root instead of playing. The
+envelopes still ignore steps that arrive during their attack. The sequencer
+stops when the app goes to the background.
 
 ## License
 
