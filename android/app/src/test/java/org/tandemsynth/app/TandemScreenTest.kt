@@ -7,6 +7,7 @@ import androidx.compose.ui.test.down
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.moveBy
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.up
 import org.junit.Assert.assertEquals
@@ -166,6 +167,33 @@ class TandemScreenTest {
         SynthState(engine, null)
         assertTrue(!engine.running)
     }
+
+    /** The keyboard reaches the right and bottom edges, and every control is on screen. */
+    private fun assertFillsScreen() {
+        val screen = compose.onRoot().fetchSemanticsNode().boundsInRoot
+        val keys = node("Keyboard").fetchSemanticsNode().boundsInRoot
+        assertEquals(screen.right, keys.right, 1.5f)
+        assertEquals(screen.bottom, keys.bottom, 1.5f)
+        for (name in listOf("Octave down", "param ${Param.VCO1_FREQ}", "param ${Param.VCA_DECAY}", "param ${Param.VOLUME}", "Effects page")) {
+            val b = node(name).fetchSemanticsNode().boundsInRoot
+            assertTrue("$name $b in $screen", b.left >= 0 && b.top >= 0 && b.right <= screen.right && b.bottom <= screen.bottom)
+        }
+    }
+
+    @Test
+    fun fillsTheDesignShape() = assertFillsScreen()
+
+    @Test
+    @Config(sdk = [35], qualifiers = "w932dp-h390dp-land-xhdpi")
+    fun fillsAWidePhone() = assertFillsScreen()
+
+    @Test
+    @Config(sdk = [35], qualifiers = "w640dp-h360dp-land-xhdpi")
+    fun fillsASmallPhone() = assertFillsScreen()
+
+    @Test
+    @Config(sdk = [35], qualifiers = "w1024dp-h768dp-land-mdpi")
+    fun fillsATablet() = assertFillsScreen()
 
     @Test
     fun waveSwitch() {
