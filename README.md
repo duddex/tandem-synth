@@ -19,6 +19,22 @@ is not affiliated with any hardware maker.
 
 ![Desktop standalone app](docs/screenshots/desktop.png)
 
+## Playing
+
+| Control | Behaviour |
+|---|---|
+| Frequency knobs | Four octaves up from middle C (261.6 Hz) |
+| MIDI | Note 60 plays the knob pitches; other notes transpose both oscillators |
+| Note off | Ignored: the envelopes are attack and decay only |
+| Retrigger | Ignored during an envelope's attack; otherwise the attack restarts |
+| Hold | Both envelopes stay fully open |
+| PWM | Pulse width follows a hidden sawtooth at the VCO frequency divided by 1-16 |
+| Fine tuning | Desktop: Ctrl/Cmd/Shift-drag. Android: move the finger sideways while dragging |
+| Reset a knob | Double click or double tap |
+
+The standalone and Android apps have an on-screen keyboard (notes 36-72).
+Android can shift it by up to two octaves. Plugins use the host's MIDI.
+
 ## Layout
 
 | Folder | Contents |
@@ -104,22 +120,6 @@ adb uninstall org.tandemsynth.app
 
 A debug APK is for testing only. A release build (`./gradlew assembleRelease`)
 comes out unsigned and has to be signed with your own key before it installs.
-
-## Playing
-
-| Control | Behaviour |
-|---|---|
-| Frequency knobs | Four octaves up from middle C (261.6 Hz) |
-| MIDI | Note 60 plays the knob pitches; other notes transpose both oscillators |
-| Note off | Ignored: the envelopes are attack and decay only |
-| Retrigger | Ignored during an envelope's attack; otherwise the attack restarts |
-| Hold | Both envelopes stay fully open |
-| PWM | Pulse width follows a hidden sawtooth at the VCO frequency divided by 1-16 |
-| Fine tuning | Desktop: Ctrl/Cmd/Shift-drag. Android: move the finger sideways while dragging |
-| Reset a knob | Double click or double tap |
-
-The standalone and Android apps have an on-screen keyboard (notes 36-72).
-Android can shift it by up to two octaves. Plugins use the host's MIDI.
 
 ## Effects (Android only)
 
