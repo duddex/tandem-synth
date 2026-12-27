@@ -71,7 +71,13 @@ static void test_pitch(void)
 {
     tandem_synth *s = plain_synth();
     render(s, buf, N);
-    CHECK(fabs(measure_hz(buf, N, SR) - 261.63) < 0.5, "knob minimum: %f Hz", measure_hz(buf, N, SR));
+    CHECK(fabs(measure_hz(buf, N, SR) - 261.63) < 0.5, "knob default: %f Hz", measure_hz(buf, N, SR));
+
+    for (int knob = 0; knob < 2; knob++) {
+        const int param = knob == 0 ? TANDEM_VCO1_FREQ : TANDEM_VCO2_FREQ;
+        const float centre = tandem_param_from_normalised(param, 0.5f);
+        CHECK(fabs(centre - 261.63) < 0.01, "knob centre: %f Hz", centre);
+    }
 
     tandem_note_on(s, 72);
     render(s, buf, N);
@@ -100,8 +106,10 @@ static void test_aliasing(void)
     const double f0 = 2793.83;
     tandem_synth *s = plain_synth();
     double fundamental, worst = 0, hz;
-    tandem_set_param(s, TANDEM_VCO1_FREQ, (float)f0);
+    /* Above the knob's range, so reached with a note two octaves up. */
+    tandem_set_param(s, TANDEM_VCO1_FREQ, (float)(f0 / 4.0));
     tandem_reset(s);
+    tandem_note_on(s, TANDEM_REFERENCE_NOTE + 24);
     tandem_set_hold(s, 1);
     render(s, buf, 8192);
     fundamental = amplitude(buf, 8192, f0, SR);

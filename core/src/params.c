@@ -4,9 +4,11 @@
 #include <stdio.h>
 
 #define MIDDLE_C_HZ 261.6256f
-#define FOUR_OCTAVES_UP_HZ (MIDDLE_C_HZ * 16.0f)
+/* Two octaves either way, so that middle C is the centre of the knob. */
+#define LOWEST_FREQ_HZ (MIDDLE_C_HZ / 4.0f)
+#define HIGHEST_FREQ_HZ (MIDDLE_C_HZ * 4.0f)
 
-#define FREQ(id, name) { id, name, MIDDLE_C_HZ, FOUR_OCTAVES_UP_HZ, MIDDLE_C_HZ, TANDEM_CURVE_LOG }
+#define FREQ(id, name) { id, name, LOWEST_FREQ_HZ, HIGHEST_FREQ_HZ, MIDDLE_C_HZ, TANDEM_CURVE_LOG }
 #define WAVE(id, name) { id, name, 0.0f, 2.0f, 0.0f, TANDEM_CURVE_STEPPED }
 #define LEVEL(id, name, def) { id, name, 0.0f, 1.0f, def, TANDEM_CURVE_LINEAR }
 #define DIVIDE(id, name) { id, name, 1.0f, 16.0f, 2.0f, TANDEM_CURVE_STEPPED }
