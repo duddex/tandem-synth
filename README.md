@@ -63,7 +63,8 @@ that oscillator.
   which adds a tone an octave below the oscillator. At 3 or 4 the added tone is
   lower still.
 - **High divisions sound like movement.** The width sweeps from about 50 % to
-  90 % and jumps back, slowly enough on low and middle notes to hear as a pulse.
+  90 % and jumps back. At 16 that is about 16 times a second at middle C, and
+  slow enough on low notes to hear as pulsing.
 - **At 1 nothing moves.** Every cycle is the same, a fixed pulse of about 83 %.
 - **The two oscillators are separate.** Different divisions on each give two
   patterns that drift against each other.
