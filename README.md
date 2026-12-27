@@ -2,8 +2,8 @@
 
 A monophonic two-oscillator synthesizer in the spirit of semi-modular twin-VCO
 instruments: two oscillators with a divided-sawtooth PWM, a four-pole ladder
-filter and two attack/decay envelopes. "Tandem" is a working name. The project
-is not affiliated with any hardware maker.
+filter and two attack/decay envelopes. The project is not affiliated with any
+hardware maker.
 
 ## Screenshots
 
@@ -21,19 +21,62 @@ is not affiliated with any hardware maker.
 
 ## Playing
 
-| Control | Behaviour |
+The synth plays one note at a time. MIDI note 60 plays the pitches set on the
+two **FREQUENCY** knobs (up to four octaves above middle C, 261.6 Hz), and other
+notes move both oscillators together. The standalone and Android apps have an
+on-screen keyboard (notes 36-72), which Android can shift by up to two octaves.
+Plugins use the host's MIDI.
+
+### Envelopes
+
+There are two, one for the filter (VCF) and one for the volume (VCA). Each note
+triggers both, and each has only **attack** and **decay**, from 1 ms to 10 s.
+
+- **No sustain or release.** A note rises, then fades at once. Releasing the key
+  does nothing, so a long decay rings on after you let go.
+- **Triggers are ignored during the attack.** An envelope that is still rising
+  finishes first. The note still changes pitch.
+- **Otherwise a trigger restarts the attack** from the current level, without a
+  jump.
+- **Each envelope decides for itself.** Both get the same triggers, but with
+  different attack times they follow them in different rhythms.
+- **EG AMT** sets how far the filter envelope moves the cutoff: up to ten
+  octaves, upwards for positive values and downwards for negative ones.
+- **HOLD** raises both envelopes and keeps them at full level until you release
+  it.
+
+To hear the two rhythms, set the filter attack to 0.6 s, keep the amp attack
+short and play a steady pulse. With notes every 250 ms, the volume follows every
+one but the filter only every third. In the Android app, the sequencer at
+110 BPM in 1/8 steps with all steps on does the same.
+
+### Pulse width modulation
+
+Each oscillator offers saw, pulse (a square wave) and PWM. In the PWM setting, a
+hidden sawtooth changes the pulse width. It is not heard itself. It runs at the
+oscillator's frequency divided by the **PWM ÷** knob (1-16), and is locked to
+that oscillator.
+
+- **The speed follows the note.** Higher notes modulate faster, and the pattern
+  always repeats after a whole number of cycles.
+- **Low divisions change the tone.** At 2, narrow and wider pulses alternate,
+  which adds a tone an octave below the oscillator. At 3 or 4 the added tone is
+  lower still.
+- **High divisions sound like movement.** The width sweeps from about 50 % to
+  90 % and jumps back, slowly enough on low and middle notes to hear as a pulse.
+- **At 1 nothing moves.** Every cycle is the same, a fixed pulse of about 83 %.
+- **The two oscillators are separate.** Different divisions on each give two
+  patterns that drift against each other.
+
+The knob only has an effect with the wave switch on PWM, and is dimmed
+otherwise.
+
+### Controls
+
+| Action | How |
 |---|---|
-| Frequency knobs | Four octaves up from middle C (261.6 Hz) |
-| MIDI | Note 60 plays the knob pitches; other notes transpose both oscillators |
-| Note off | Ignored: the envelopes are attack and decay only |
-| Retrigger | Ignored during an envelope's attack; otherwise the attack restarts |
-| Hold | Both envelopes stay fully open |
-| PWM | Pulse width follows a hidden sawtooth at the VCO frequency divided by 1-16 |
 | Fine tuning | Desktop: Ctrl/Cmd/Shift-drag. Android: move the finger sideways while dragging |
 | Reset a knob | Double click or double tap |
-
-The standalone and Android apps have an on-screen keyboard (notes 36-72).
-Android can shift it by up to two octaves. Plugins use the host's MIDI.
 
 ## Layout
 
