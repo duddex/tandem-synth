@@ -10,6 +10,7 @@ import android.view.WindowManager
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.annotation.RequiresApi
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -17,14 +18,14 @@ import androidx.compose.runtime.setValue
 
 class MainActivity : ComponentActivity() {
     private lateinit var state: SynthState
-    private lateinit var midi: MidiController
+    private var midi: MidiController? = null // null before Android 6
     private val handler = Handler(Looper.getMainLooper())
     private var setupOpen by mutableStateOf(false)
     private val lampOff = Runnable { state.midiActive = false }
 
     private val bluetoothPermissions =
         registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { results ->
-            if (results.values.all { it }) midi.startScan()
+            if (results.values.all { it } && Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) midi?.startScan()
         }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -40,28 +41,32 @@ class MainActivity : ComponentActivity() {
 
         state = SynthState(NativeSynth, getPreferences(MODE_PRIVATE))
         NativeSynth.setBufferBursts(state.bufferBursts)
-        midi = MidiController(this) { note ->
-            NativeSynth.noteOn(note) // straight from the MIDI thread
-            handler.post {
-                state.midiActive = true
-                handler.removeCallbacks(lampOff)
-                handler.postDelayed(lampOff, 130)
-            }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+            midi = MidiController(this) { note ->
+                NativeSynth.noteOn(note) // straight from the MIDI thread
+                handler.post {
+                    state.midiActive = true
+                    handler.removeCallbacks(lampOff)
+                    handler.postDelayed(lampOff, 130)
+                }
+            }.also { it.start() }
         }
-        midi.start()
 
         setContent {
             val panelState = remember { state }
             TandemScreen(panelState, onSetup = { setupOpen = true })
             if (setupOpen) {
-                SetupDialog(panelState, midi, onScan = ::scanBluetooth, onClose = {
-                    midi.stopScan()
+                SetupDialog(panelState, midi, onScan = {
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) scanBluetooth()
+                }, onClose = {
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) midi?.stopScan()
                     setupOpen = false
                 })
             }
         }
     }
 
+    @RequiresApi(Build.VERSION_CODES.M)
     private fun scanBluetooth() {
         val needed = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
             arrayOf(Manifest.permission.BLUETOOTH_SCAN, Manifest.permission.BLUETOOTH_CONNECT)
@@ -69,7 +74,7 @@ class MainActivity : ComponentActivity() {
             arrayOf(Manifest.permission.ACCESS_FINE_LOCATION)
         }
         if (needed.all { checkSelfPermission(it) == PackageManager.PERMISSION_GRANTED }) {
-            midi.startScan()
+            midi?.startScan()
         } else {
             bluetoothPermissions.launch(needed)
         }
@@ -90,7 +95,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onDestroy() {
         handler.removeCallbacks(lampOff)
-        midi.close()
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) midi?.close()
         super.onDestroy()
     }
 

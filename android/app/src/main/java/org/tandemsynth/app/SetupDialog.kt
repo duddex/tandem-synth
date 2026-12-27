@@ -1,6 +1,8 @@
 package org.tandemsynth.app
 
 import android.annotation.SuppressLint
+import android.os.Build
+import androidx.annotation.RequiresApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -28,9 +30,8 @@ import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.window.DialogWindowProvider
 import kotlinx.coroutines.delay
 
-@SuppressLint("MissingPermission") // names are only listed after the permission was granted
 @Composable
-fun SetupDialog(state: SynthState, midi: MidiController, onScan: () -> Unit, onClose: () -> Unit) {
+fun SetupDialog(state: SynthState, midi: MidiController?, onScan: () -> Unit, onClose: () -> Unit) {
     val fonts = rememberFonts()
     var audio by remember { mutableStateOf(NativeSynth.streamInfo()) }
     LaunchedEffect(Unit) {
@@ -53,12 +54,10 @@ fun SetupDialog(state: SynthState, midi: MidiController, onScan: () -> Unit, onC
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             Label("MIDI INPUTS", 12f, fonts.wide, color = Orange)
-            if (midi.connected.isEmpty()) Label("None connected. Plug in a USB keyboard.", 16f, fonts.condensed)
-            midi.connected.forEach { Label(it, 16f, fonts.condensed) }
-
-            Choice(if (midi.scanning.value) "SEARCHING…" else "FIND BLUETOOTH KEYBOARDS", false, fonts, onScan)
-            midi.found.forEach { device ->
-                Choice("Connect ${device.name ?: device.address}", false, fonts) { midi.pair(device) }
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M && midi != null) {
+                MidiInputs(midi, fonts, onScan)
+            } else {
+                Label("MIDI keyboards need Android 6 or newer.", 16f, fonts.condensed)
             }
 
             Label("AUDIO BUFFER", 12f, fonts.wide, color = Orange)
@@ -75,6 +74,19 @@ fun SetupDialog(state: SynthState, midi: MidiController, onScan: () -> Unit, onC
 
             Choice("DONE", false, fonts, onClose)
         }
+    }
+}
+
+@RequiresApi(Build.VERSION_CODES.M)
+@SuppressLint("MissingPermission") // names are only listed after the permission was granted
+@Composable
+private fun MidiInputs(midi: MidiController, fonts: Fonts, onScan: () -> Unit) {
+    if (midi.connected.isEmpty()) Label("None connected. Plug in a USB keyboard.", 16f, fonts.condensed)
+    midi.connected.forEach { Label(it, 16f, fonts.condensed) }
+
+    Choice(if (midi.scanning.value) "SEARCHING…" else "FIND BLUETOOTH KEYBOARDS", false, fonts, onScan)
+    midi.found.forEach { device ->
+        Choice("Connect ${device.name ?: device.address}", false, fonts) { midi.pair(device) }
     }
 }
 

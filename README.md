@@ -121,7 +121,7 @@ install -Dm644 desktop/linux/tandem.desktop ~/.local/share/applications/tandem.d
 ## Build the Android app
 
 Needs JDK 17 or newer, the Android SDK (platform 36), NDK 28.2 and CMake
-3.22.1. Runs on Android 7 or newer. The UI tests run on the computer with
+3.22.1. Runs on Android 5.1 or newer. The UI tests run on the computer with
 Robolectric, so no phone or emulator is needed for them.
 
 ```sh
@@ -132,7 +132,8 @@ cd android
 ## Install the APK on a phone
 
 The build above writes `android/app/build/outputs/apk/debug/app-debug.apk`.
-It runs on Android 7 or newer.
+It runs on Android 5.1 or newer. MIDI keyboards, USB or Bluetooth, need
+Android 6 or newer.
 
 **On the phone, without a computer connection**
 
