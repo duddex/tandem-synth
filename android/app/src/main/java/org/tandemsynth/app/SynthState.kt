@@ -21,6 +21,10 @@ class SynthState(val synth: SynthApi, private val preferences: SharedPreferences
         set(shift) {
             octaveState = shift.coerceIn(-MAX_OCTAVE_SHIFT, MAX_OCTAVE_SHIFT)
         }
+    /** Whether the effects page covers the oscillators. */
+    var showEffects by mutableStateOf(false)
+    val effectsOn: Boolean
+        get() = value(Param.DELAY_MIX) > 0f || value(Param.REVERB_MIX) > 0f
     var midiActive by mutableStateOf(false)
     var bufferBursts by mutableIntStateOf(2)
 

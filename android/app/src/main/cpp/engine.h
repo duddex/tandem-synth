@@ -1,6 +1,7 @@
 #pragma once
 
 #include <oboe/Oboe.h>
+#include <tandem/fx.h>
 #include <tandem/synth.h>
 
 #include <array>
@@ -10,10 +11,13 @@
 #include <mutex>
 #include <string>
 
-// Runs the C core on an Oboe stream. Setters may be called from any thread
+// Runs the C core and effects on a stereo Oboe stream. Setters may be called from any thread
 // except the audio callback.
 class Engine : public oboe::AudioStreamDataCallback, public oboe::AudioStreamErrorCallback {
 public:
+    // Synth parameters first, then the effects, in one index space.
+    static constexpr int kParamCount = static_cast<int>(TANDEM_PARAM_COUNT) + static_cast<int>(TANDEM_FX_PARAM_COUNT);
+
     Engine();
     ~Engine() override;
 
@@ -33,18 +37,23 @@ public:
 private:
     static constexpr uint32_t kQueueSize = 256; // power of two
     static constexpr int kTrigger = -1;
+    static constexpr int kBlock = 256;
 
     bool openLocked();
     void closeLocked();
+    void destroySoundLocked();
+    void applyParams();
     void push(int event);
 
     std::mutex streamMutex;
     std::shared_ptr<oboe::AudioStream> stream;
     tandem_synth *synth = nullptr;
+    tandem_fx *fx = nullptr;
+    std::array<float, kBlock> mono{}; // synth output on its way into the effects
     bool wanted = false;
     int bufferBursts = 2;
 
-    std::array<std::atomic<float>, TANDEM_PARAM_COUNT> params;
+    std::array<std::atomic<float>, kParamCount> params;
     std::atomic<bool> hold{false};
 
     // Notes and triggers for the audio thread. The producers (UI and MIDI

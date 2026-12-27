@@ -86,6 +86,27 @@ class TandemScreenTest {
     }
 
     @Test
+    fun effectsPageReplacesOscillatorsAndKeepsTheRest() {
+        node("param ${Param.DELAY_MIX}").assertDoesNotExist()
+        node("Effects page").performTouchInput { click() }
+        node("param ${Param.VCO1_FREQ}").assertDoesNotExist()
+        node("param ${Param.CUTOFF}").assertExists()
+        node("Keyboard").assertExists()
+        node("param ${Param.DELAY_MIX}").performTouchInput {
+            down(center)
+            moveBy(Offset(0f, -height.toFloat()))
+            up()
+        }
+        compose.runOnIdle {
+            assertTrue(synth.values[Param.DELAY_MIX] > 0.15f)
+            assertTrue(state.effectsOn)
+        }
+        node("Effects page").performTouchInput { advanceEventTime(1000); click() }
+        node("param ${Param.VCO1_FREQ}").assertExists()
+        compose.runOnIdle { assertTrue("effects stay on when the page closes", state.effectsOn) }
+    }
+
+    @Test
     fun waveSwitch() {
         node("param ${Param.VCO2_WAVE} PWM").performTouchInput { click() }
         compose.runOnIdle { assertEquals(2f, synth.values[Param.VCO2_WAVE]) }

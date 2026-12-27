@@ -3,7 +3,7 @@ package org.tandemsynth.app
 object NativeSynth : SynthApi {
     init {
         System.loadLibrary("tandem_jni")
-        check(paramCount() == Param.COUNT) { "Parameter list is out of step with the C core" }
+        check(paramCount() == Param.COUNT) { "Parameter list is out of step with the C code" }
     }
 
     external fun start(): Boolean

@@ -1,6 +1,6 @@
 package org.tandemsynth.app
 
-/** Parameter indices, in the order of `tandem_param` in the C core. */
+/** Parameter indices: `tandem_param` of the synth core, then `tandem_fx_param`. */
 object Param {
     const val VCO1_FREQ = 0
     const val VCO1_WAVE = 1
@@ -18,7 +18,15 @@ object Param {
     const val VCA_ATTACK = 13
     const val VCA_DECAY = 14
     const val VOLUME = 15
-    const val COUNT = 16
+
+    const val DELAY_TIME = 16
+    const val DELAY_REPEATS = 17
+    const val DELAY_WOW = 18
+    const val DELAY_MIX = 19
+    const val REVERB_DECAY = 20
+    const val REVERB_TONE = 21
+    const val REVERB_MIX = 22
+    const val COUNT = 23
 }
 
 const val WAVE_PWM = 2

@@ -1,10 +1,13 @@
 #include "engine.h"
 
+#include <algorithm>
 #include <sstream>
 
 Engine::Engine() {
     for (int i = 0; i < TANDEM_PARAM_COUNT; ++i)
         params[i].store(tandem_get_param_info(i)->default_value);
+    for (int i = 0; i < TANDEM_FX_PARAM_COUNT; ++i)
+        params[TANDEM_PARAM_COUNT + i].store(tandem_fx_get_param_info(i)->default_value);
 }
 
 Engine::~Engine() { stop(); }
@@ -30,7 +33,7 @@ bool Engine::openLocked() {
         ->setContentType(oboe::ContentType::Music)
         ->setFormat(oboe::AudioFormat::Float)
         ->setFormatConversionAllowed(true)
-        ->setChannelCount(oboe::ChannelCount::Mono)
+        ->setChannelCount(oboe::ChannelCount::Stereo)
         ->setChannelConversionAllowed(true)
         ->setDataCallback(this)
         ->setErrorCallback(this);
@@ -41,13 +44,14 @@ bool Engine::openLocked() {
     }
 
     synth = tandem_create(stream->getSampleRate(), 0);
-    if (synth == nullptr) {
+    fx = tandem_fx_create(stream->getSampleRate());
+    if (synth == nullptr || fx == nullptr) {
         closeLocked();
         return false;
     }
-    for (int i = 0; i < TANDEM_PARAM_COUNT; ++i)
-        tandem_set_param(synth, i, params[i].load());
+    applyParams();
     tandem_reset(synth);
+    tandem_fx_reset(fx);
     queueRead.store(queueWrite.load()); // drop notes that arrived while stopped
 
     stream->setBufferSizeInFrames(stream->getFramesPerBurst() * bufferBursts);
@@ -64,8 +68,21 @@ void Engine::closeLocked() {
         stream->close(); // no callbacks run after this returns
         stream.reset();
     }
+    destroySoundLocked();
+}
+
+void Engine::destroySoundLocked() {
     tandem_destroy(synth);
     synth = nullptr;
+    tandem_fx_destroy(fx);
+    fx = nullptr;
+}
+
+void Engine::applyParams() {
+    for (int i = 0; i < TANDEM_PARAM_COUNT; ++i)
+        tandem_set_param(synth, i, params[i].load(std::memory_order_relaxed));
+    for (int i = 0; i < TANDEM_FX_PARAM_COUNT; ++i)
+        tandem_fx_set_param(fx, i, params[TANDEM_PARAM_COUNT + i].load(std::memory_order_relaxed));
 }
 
 // Headphones plugged or unplugged: reopen on the new device.
@@ -74,15 +91,13 @@ void Engine::onErrorAfterClose(oboe::AudioStream *closed, oboe::Result error) {
     if (error != oboe::Result::ErrorDisconnected || stream.get() != closed)
         return;
     stream.reset();
-    tandem_destroy(synth);
-    synth = nullptr;
+    destroySoundLocked();
     if (wanted)
         openLocked();
 }
 
 oboe::DataCallbackResult Engine::onAudioReady(oboe::AudioStream *, void *audioData, int32_t numFrames) {
-    for (int i = 0; i < TANDEM_PARAM_COUNT; ++i)
-        tandem_set_param(synth, i, params[i].load(std::memory_order_relaxed));
+    applyParams();
     tandem_set_hold(synth, hold.load(std::memory_order_relaxed));
 
     uint32_t read = queueRead.load(std::memory_order_relaxed);
@@ -96,7 +111,12 @@ oboe::DataCallbackResult Engine::onAudioReady(oboe::AudioStream *, void *audioDa
     }
     queueRead.store(read, std::memory_order_release);
 
-    tandem_process(synth, static_cast<float *>(audioData), numFrames);
+    auto *out = static_cast<float *>(audioData); // interleaved stereo
+    for (int done = 0; done < numFrames; done += kBlock) {
+        const int frames = std::min(kBlock, static_cast<int>(numFrames) - done);
+        tandem_process(synth, mono.data(), frames);
+        tandem_fx_process(fx, mono.data(), out + 2 * done, frames);
+    }
     return oboe::DataCallbackResult::Continue;
 }
 
@@ -110,7 +130,7 @@ void Engine::push(int event) {
 }
 
 void Engine::setParam(int param, float value) {
-    if (param >= 0 && param < TANDEM_PARAM_COUNT)
+    if (param >= 0 && param < kParamCount)
         params[param].store(value, std::memory_order_relaxed);
 }
 

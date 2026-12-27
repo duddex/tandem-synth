@@ -62,11 +62,15 @@ private fun Board(state: SynthState, fonts: Fonts, onSetup: () -> Unit) {
     Box(Modifier.size(BOARD_WIDTH.dp, BOARD_HEIGHT.dp).clipToBounds()) {
         Canvas(Modifier.fillMaxSize()) { drawBoard() }
 
-        SectionTitle("OSCILLATORS", 218, fonts)
+        SectionTitle(if (state.showEffects) "TAPE DELAY · REVERB" else "OSCILLATORS", 218, fonts)
         SectionTitle("FILTER · ENVELOPES", 563, fonts)
 
-        Oscillator(state, fonts, 1, Param.VCO1_FREQ, 77)
-        Oscillator(state, fonts, 2, Param.VCO2_FREQ, 181)
+        if (state.showEffects) {
+            Effects(state, fonts)
+        } else {
+            Oscillator(state, fonts, 1, Param.VCO1_FREQ, 77)
+            Oscillator(state, fonts, 2, Param.VCO2_FREQ, 181)
+        }
 
         Knob(state, Param.CUTOFF, "CUTOFF", 62, 80, fonts, Modifier.centredAt(482, 35, 80))
         Knob(state, Param.RESONANCE, "RESO", 62, 80, fonts, Modifier.centredAt(563, 35, 80))
@@ -84,10 +88,14 @@ private fun Board(state: SynthState, fonts: Fonts, onSetup: () -> Unit) {
         PushButton("HOLD", Modifier.at(717, 164).size(100.dp, 44.dp), fonts, lamp = state.hold) {
             state.toggleHold()
         }
-        // The lamp flashes when a MIDI note arrives.
+        // FX lamp: an effect is audible. SETUP lamp: a MIDI note arrived.
         PushButton(
-            "MIDI SETUP", Modifier.at(717, 210).size(100.dp, 31.dp), fonts,
-            lamp = state.midiActive, textSize = 11.5f, onPress = onSetup,
+            "FX", Modifier.at(717, 210).size(49.dp, 31.dp), fonts,
+            lamp = state.effectsOn, textSize = 11.5f, description = "Effects page", narrow = true,
+        ) { state.showEffects = !state.showEffects }
+        PushButton(
+            "SETUP", Modifier.at(768, 210).size(49.dp, 31.dp), fonts,
+            lamp = state.midiActive, textSize = 10.5f, description = "MIDI SETUP", narrow = true, onPress = onSetup,
         )
 
         PushButton("+", Modifier.at(16, 260).size(48.dp, 46.dp), fonts, textSize = 24f, description = "Octave up") {
@@ -121,9 +129,7 @@ private fun Oscillator(state: SynthState, fonts: Fonts, number: Int, base: Int, 
     val level = base + (Param.VCO1_LEVEL - Param.VCO1_FREQ)
     val divide = base + (Param.VCO1_PWM_DIVIDE - Param.VCO1_FREQ)
 
-    Box(Modifier.at(26, centreY - 40).size(52.dp, 80.dp), contentAlignment = Alignment.Center) {
-        Label("VCO $number", 10f, fonts.wide, Modifier.rotateLayout(), spacing = 1.6f)
-    }
+    RowName("VCO $number", centreY, fonts)
     Knob(state, base, "FREQUENCY", 62, 70, fonts, Modifier.centredAt(101, centreY - 45, 70))
     WaveSwitch(state, wave, fonts, Modifier.at(141, centreY - 26))
     Knob(state, level, "LEVEL", 52, 58, fonts, Modifier.centredAt(297, centreY - 40, 58))
@@ -131,6 +137,34 @@ private fun Oscillator(state: SynthState, fonts: Fonts, number: Int, base: Int, 
         state, divide, "PWM ÷", 52, 58, fonts, Modifier.centredAt(359, centreY - 40, 58),
         dimmed = state.value(wave).toInt() != WAVE_PWM,
     )
+}
+
+/** Name written up the left edge of a row. */
+@Composable
+private fun RowName(name: String, centreY: Int, fonts: Fonts) {
+    Box(Modifier.at(26, centreY - 40).size(52.dp, 80.dp), contentAlignment = Alignment.Center) {
+        Label(name, 10f, fonts.wide, Modifier.rotateLayout(), spacing = 1.6f)
+    }
+}
+
+/** The effects page, in place of the oscillators. */
+@Composable
+private fun Effects(state: SynthState, fonts: Fonts) {
+    @Composable
+    fun FxKnob(param: Int, label: String, column: Int, rowCentre: Int) {
+        Knob(state, param, label, 58, 80, fonts, Modifier.centredAt(119 + 82 * column, rowCentre - 43, 80))
+    }
+
+    RowName("DELAY", 77, fonts)
+    FxKnob(Param.DELAY_TIME, "TIME", 0, 77)
+    FxKnob(Param.DELAY_REPEATS, "REPEATS", 1, 77)
+    FxKnob(Param.DELAY_WOW, "WOW", 2, 77)
+    FxKnob(Param.DELAY_MIX, "MIX", 3, 77)
+
+    RowName("REVERB", 181, fonts)
+    FxKnob(Param.REVERB_DECAY, "DECAY", 0, 181)
+    FxKnob(Param.REVERB_TONE, "TONE", 1, 181)
+    FxKnob(Param.REVERB_MIX, "MIX", 3, 181) // under the delay's mix
 }
 
 private fun DrawScope.drawWood(origin: Offset, area: Size, unit: Float) {

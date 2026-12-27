@@ -9,10 +9,10 @@ is not affiliated with any hardware maker.
 
 | Folder | Contents |
 |---|---|
-| `core/` | Sound engine in C99, shared by every build |
+| `core/` | Sound engine in C99, shared by every build; effects used by Android only |
 | `desktop/` | JUCE 9 standalone app, VST3 and AU |
 | `android/` | Kotlin and Compose app, Oboe and NDK |
-| `tests/` | Core and processor tests |
+| `tests/` | Core, effects and processor tests |
 | `assets/` | Fonts (SIL Open Font License) |
 
 ## Build the desktop app and plugins
@@ -56,6 +56,13 @@ cd android
 
 The standalone and Android apps have an on-screen keyboard (notes 36-72).
 Android can shift it by up to two octaves. Plugins use the host's MIDI.
+
+## Effects (Android only)
+
+The **FX** button swaps the oscillators for a tape delay (time, repeats, wow,
+mix) into a stereo reverb (decay, tone, mix). Both mixes start at zero, which
+leaves the synth's sound unchanged. Repeats above about 90 % build up on
+their own. Changing the time glides like a tape machine.
 
 ## License
 

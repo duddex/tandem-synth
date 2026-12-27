@@ -216,6 +216,7 @@ fun PushButton(
     lamp: Boolean? = null,
     textSize: Float = 14f,
     description: String = text,
+    narrow: Boolean = false,
     onPress: () -> Unit,
 ) {
     var down by remember { mutableStateOf(false) }
@@ -248,13 +249,13 @@ fun PushButton(
             drawRoundRect(Cream, top, face, radius)
             drawRoundRect(Color.Black, top, face, radius, style = Stroke(2.dp.toPx()))
             if (lamp != null) {
-                drawLamp(Offset(18.dp.toPx(), top.y + face.height / 2), 9.dp.toPx(), lamp || down)
+                drawLamp(Offset((if (narrow) 9 else 18).dp.toPx(), top.y + face.height / 2), 9.dp.toPx(), lamp || down)
             }
         }
         Label(
             text, textSize, fonts.condensed,
-            Modifier.padding(start = if (lamp != null) 16.dp else 0.dp, bottom = 3.dp),
-            color = Ink, weight = FontWeight.Bold, spacing = 1.6f,
+            Modifier.padding(start = if (lamp == null) 0.dp else if (narrow) 12.dp else 16.dp, bottom = 3.dp),
+            color = Ink, weight = FontWeight.Bold, spacing = if (narrow) 0.4f else 1.6f,
         )
     }
 }
