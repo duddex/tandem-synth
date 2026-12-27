@@ -22,7 +22,7 @@ android {
 
     defaultConfig {
         applicationId = "com.duddex.tandemsynth"
-        minSdk = 24
+        minSdk = 22
         targetSdk = 36
         versionCode = 2
         versionName = "0.2.0"
@@ -88,7 +88,7 @@ kotlin {
 dependencies {
     implementation("com.google.oboe:oboe:1.11.2")
     implementation("androidx.activity:activity-compose:1.11.0")
-    implementation(platform("androidx.compose:compose-bom:2025.12.00"))
+    implementation(platform("androidx.compose:compose-bom:2025.11.01"))
     implementation("androidx.compose.ui:ui")
     implementation("androidx.compose.foundation:foundation")
 

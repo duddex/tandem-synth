@@ -13,15 +13,18 @@ import android.media.midi.MidiDeviceInfo
 import android.media.midi.MidiManager
 import android.media.midi.MidiOutputPort
 import android.media.midi.MidiReceiver
+import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.os.ParcelUuid
 import androidx.compose.runtime.mutableStateListOf
+import androidx.annotation.RequiresApi
 import androidx.compose.runtime.mutableStateOf
 
 private val BLE_MIDI_SERVICE = ParcelUuid.fromString("03B80E5A-EDE8-4B33-A751-6CE34EC4C700")
 
 /** Opens every MIDI input, also ones plugged in later, and pairs Bluetooth keyboards. */
+@RequiresApi(Build.VERSION_CODES.M) // Android's MIDI system
 class MidiController(private val context: Context, private val onNote: (Int) -> Unit) {
     private val manager = context.getSystemService(Context.MIDI_SERVICE) as MidiManager?
     private val handler = Handler(Looper.getMainLooper())
