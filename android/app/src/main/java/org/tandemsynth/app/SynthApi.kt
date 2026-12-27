@@ -1,0 +1,39 @@
+package org.tandemsynth.app
+
+/** Parameter indices, in the order of `tandem_param` in the C core. */
+object Param {
+    const val VCO1_FREQ = 0
+    const val VCO1_WAVE = 1
+    const val VCO1_LEVEL = 2
+    const val VCO1_PWM_DIVIDE = 3
+    const val VCO2_FREQ = 4
+    const val VCO2_WAVE = 5
+    const val VCO2_LEVEL = 6
+    const val VCO2_PWM_DIVIDE = 7
+    const val CUTOFF = 8
+    const val RESONANCE = 9
+    const val EG_AMOUNT = 10
+    const val VCF_ATTACK = 11
+    const val VCF_DECAY = 12
+    const val VCA_ATTACK = 13
+    const val VCA_DECAY = 14
+    const val VOLUME = 15
+    const val COUNT = 16
+}
+
+const val WAVE_PWM = 2
+
+/** What the user interface needs from the sound engine. */
+interface SynthApi {
+    fun setParam(param: Int, value: Float)
+    fun noteOn(note: Int)
+    fun trigger()
+    fun setHold(hold: Boolean)
+
+    fun paramId(param: Int): String
+    fun paramName(param: Int): String
+    fun paramDefault(param: Int): Float
+    fun toNormalised(param: Int, value: Float): Float
+    fun fromNormalised(param: Int, normalised: Float): Float
+    fun format(param: Int, value: Float): String
+}

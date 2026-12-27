@@ -1,0 +1,125 @@
+#include "tandem/synth.h"
+
+#include <math.h>
+#include <stdio.h>
+
+#define MIDDLE_C_HZ 261.6256f
+#define FOUR_OCTAVES_UP_HZ (MIDDLE_C_HZ * 16.0f)
+
+#define FREQ(id, name) { id, name, MIDDLE_C_HZ, FOUR_OCTAVES_UP_HZ, MIDDLE_C_HZ, TANDEM_CURVE_LOG }
+#define WAVE(id, name) { id, name, 0.0f, 2.0f, 0.0f, TANDEM_CURVE_STEPPED }
+#define LEVEL(id, name, def) { id, name, 0.0f, 1.0f, def, TANDEM_CURVE_LINEAR }
+#define DIVIDE(id, name) { id, name, 1.0f, 16.0f, 2.0f, TANDEM_CURVE_STEPPED }
+#define TIME(id, name, def) { id, name, 0.001f, 10.0f, def, TANDEM_CURVE_LOG }
+
+static const tandem_param_info infos[TANDEM_PARAM_COUNT] = {
+    FREQ("vco1_freq", "VCO 1 Frequency"),
+    WAVE("vco1_wave", "VCO 1 Wave"),
+    LEVEL("vco1_level", "VCO 1 Level", 0.8f),
+    DIVIDE("vco1_pwm_divide", "VCO 1 PWM Divide"),
+    FREQ("vco2_freq", "VCO 2 Frequency"),
+    WAVE("vco2_wave", "VCO 2 Wave"),
+    LEVEL("vco2_level", "VCO 2 Level", 0.65f),
+    DIVIDE("vco2_pwm_divide", "VCO 2 PWM Divide"),
+    { "cutoff", "Cutoff", 20.0f, 20000.0f, 1200.0f, TANDEM_CURVE_LOG },
+    LEVEL("resonance", "Resonance", 0.3f),
+    { "eg_amount", "Filter EG Amount", -1.0f, 1.0f, 0.4f, TANDEM_CURVE_LINEAR },
+    TIME("vcf_attack", "Filter Attack", 0.012f),
+    TIME("vcf_decay", "Filter Decay", 0.64f),
+    TIME("vca_attack", "Amp Attack", 0.004f),
+    TIME("vca_decay", "Amp Decay", 1.2f),
+    LEVEL("volume", "Volume", 0.8f),
+};
+
+const tandem_param_info *tandem_get_param_info(int param)
+{
+    if (param < 0 || param >= TANDEM_PARAM_COUNT)
+        return NULL;
+    return &infos[param];
+}
+
+static float clampf(float x, float lo, float hi)
+{
+    /* The negated test also sends NaN to the lower bound. */
+    if (!(x > lo))
+        return lo;
+    return x > hi ? hi : x;
+}
+
+float tandem_param_to_normalised(int param, float value)
+{
+    const tandem_param_info *info = tandem_get_param_info(param);
+    if (info == NULL)
+        return 0.0f;
+    value = clampf(value, info->min_value, info->max_value);
+    if (info->curve == TANDEM_CURVE_LOG)
+        return clampf(logf(value / info->min_value) / logf(info->max_value / info->min_value), 0.0f, 1.0f);
+    return (value - info->min_value) / (info->max_value - info->min_value);
+}
+
+float tandem_param_from_normalised(int param, float normalised)
+{
+    const tandem_param_info *info = tandem_get_param_info(param);
+    float value;
+    if (info == NULL)
+        return 0.0f;
+    normalised = clampf(normalised, 0.0f, 1.0f);
+    if (info->curve == TANDEM_CURVE_LOG)
+        value = info->min_value * powf(info->max_value / info->min_value, normalised);
+    else
+        value = info->min_value + normalised * (info->max_value - info->min_value);
+    if (info->curve == TANDEM_CURVE_STEPPED)
+        value = floorf(value + 0.5f);
+    return clampf(value, info->min_value, info->max_value);
+}
+
+void tandem_param_format(int param, float value, char *text, size_t size)
+{
+    static const char *const waves[] = { "Saw", "Pulse", "PWM" };
+    const tandem_param_info *info = tandem_get_param_info(param);
+    if (text == NULL || size == 0)
+        return;
+    text[0] = '\0';
+    if (info == NULL)
+        return;
+    value = clampf(value, info->min_value, info->max_value);
+
+    switch (param) {
+    case TANDEM_VCO1_FREQ:
+    case TANDEM_VCO2_FREQ:
+    case TANDEM_CUTOFF:
+        if (value < 999.95f)
+            snprintf(text, size, "%.1f Hz", value);
+        else
+            snprintf(text, size, "%.2f kHz", value / 1000.0f);
+        break;
+    case TANDEM_VCO1_WAVE:
+    case TANDEM_VCO2_WAVE:
+        snprintf(text, size, "%s", waves[(int)(value + 0.5f)]);
+        break;
+    case TANDEM_VCO1_PWM_DIVIDE:
+    case TANDEM_VCO2_PWM_DIVIDE:
+        snprintf(text, size, "%d", (int)(value + 0.5f));
+        break;
+    case TANDEM_RESONANCE:
+        snprintf(text, size, "%d %%", (int)(value * 100.0f + 0.5f));
+        break;
+    case TANDEM_EG_AMOUNT: {
+        int percent = (int)floorf(value * 100.0f + 0.5f);
+        snprintf(text, size, percent > 0 ? "+%d %%" : "%d %%", percent);
+        break;
+    }
+    case TANDEM_VCF_ATTACK:
+    case TANDEM_VCF_DECAY:
+    case TANDEM_VCA_ATTACK:
+    case TANDEM_VCA_DECAY:
+        if (value < 0.9995f)
+            snprintf(text, size, "%d ms", (int)(value * 1000.0f + 0.5f));
+        else
+            snprintf(text, size, "%.2f s", value);
+        break;
+    default:
+        snprintf(text, size, "%.1f", value * 10.0f);
+        break;
+    }
+}
