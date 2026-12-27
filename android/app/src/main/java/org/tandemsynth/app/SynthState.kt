@@ -33,6 +33,8 @@ class SynthState(val synth: SynthApi, private val preferences: SharedPreferences
             bufferBursts = saved.getInt("buffer_bursts", 2)
         }
         for (i in 0 until Param.COUNT) synth.setParam(i, values[i].floatValue)
+        // The engine outlives the screen; a new screen starts with Hold off.
+        synth.setHold(false)
     }
 
     fun value(param: Int): Float = values[param].floatValue

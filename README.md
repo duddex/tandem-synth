@@ -32,7 +32,9 @@ display (`xvfb-run ctest ...`).
 
 ## Build the Android app
 
-Needs the Android SDK (platform 36), NDK 28.2 and CMake 3.22.1.
+Needs JDK 17 or newer, the Android SDK (platform 36), NDK 28.2 and CMake
+3.22.1. Runs on Android 7 or newer. The UI tests run on the computer with
+Robolectric, so no phone or emulator is needed for them.
 
 ```sh
 cd android

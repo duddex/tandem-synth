@@ -77,7 +77,6 @@ private fun Board(state: SynthState, fonts: Fonts, onSetup: () -> Unit) {
         Knob(state, Param.VCA_DECAY, "VCA DEC", 54, 68, fonts, Modifier.centredAt(665, 141, 68))
 
         Label("TANDEM", 13f, fonts.wide, Modifier.centredAt(767, 10, 108), color = Orange, spacing = 2f)
-        Canvas(Modifier.at(812, 30).size(9.dp)) { drawLamp(center, size.width, state.midiActive) }
         Knob(state, Param.VOLUME, "VOLUME", 54, 80, fonts, Modifier.centredAt(767, 31, 80))
         PushButton("TRIG", Modifier.at(717, 117).size(100.dp, 44.dp), fonts, lamp = false, description = "Trigger") {
             state.synth.trigger()
@@ -85,7 +84,11 @@ private fun Board(state: SynthState, fonts: Fonts, onSetup: () -> Unit) {
         PushButton("HOLD", Modifier.at(717, 164).size(100.dp, 44.dp), fonts, lamp = state.hold) {
             state.toggleHold()
         }
-        PushButton("SETUP · MIDI", Modifier.at(717, 210).size(100.dp, 31.dp), fonts, textSize = 12f, onPress = onSetup)
+        // The lamp flashes when a MIDI note arrives.
+        PushButton(
+            "MIDI SETUP", Modifier.at(717, 210).size(100.dp, 31.dp), fonts,
+            lamp = state.midiActive, textSize = 11.5f, onPress = onSetup,
+        )
 
         PushButton("+", Modifier.at(16, 260).size(48.dp, 46.dp), fonts, textSize = 24f, description = "Octave up") {
             state.octave += 1
