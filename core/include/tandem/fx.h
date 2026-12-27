@@ -21,6 +21,10 @@ typedef enum tandem_fx_param {
     TANDEM_FX_REVERB_TONE,
     TANDEM_FX_REVERB_MIX,
     TANDEM_FX_DELAY_SYNC, /* 0 = free, otherwise a note value at the tempo */
+    TANDEM_FX_REVERB_TYPE, /* 0 = room, 1 = hall, 2 = plate */
+    TANDEM_FX_REVERB_PREDELAY,
+    TANDEM_FX_REVERB_MOD,
+    TANDEM_FX_REVERB_FREEZE, /* 1 = the tail holds and takes no new input */
     TANDEM_FX_PARAM_COUNT
 } tandem_fx_param;
 

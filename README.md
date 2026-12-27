@@ -22,7 +22,7 @@ hardware maker.
 ## Playing
 
 The synth plays one note at a time. MIDI note 60 plays the pitches set on the
-two **FREQUENCY** knobs (up to four octaves above middle C, 261.6 Hz), and other
+two **FREQUENCY** knobs (two octaves either side of middle C, 261.6 Hz), and other
 notes move both oscillators together. The standalone and Android apps have an
 on-screen keyboard (notes 36-72), which Android can shift by up to two octaves.
 Plugins use the host's MIDI.
@@ -168,7 +168,9 @@ comes out unsigned and has to be signed with your own key before it installs.
 ## Effects (Android only)
 
 The **FX** button swaps the oscillators for a tape delay (sync, time, repeats,
-wow, mix) into a stereo reverb (decay, tone, mix). Both mixes start at zero, which
+wow, mix) into a stereo reverb (decay, tone, pre-delay, modulation, mix). The
+reverb has Room, Hall and Plate types, and **FREEZE** holds the current tail
+while you play over it. Both mixes start at zero, which
 leaves the synth's sound unchanged. Repeats above about 90 % build up on
 their own. Changing the time glides like a tape machine. With sync at anything
 but Free, the delay follows the sequencer's tempo (dotted eighth by default).

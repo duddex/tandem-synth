@@ -233,17 +233,33 @@ private fun Effects(state: SynthState, fonts: Fonts) {
     // A synced delay takes its time from the sequencer's tempo.
     val synced = state.value(Param.DELAY_SYNC) >= 0.5f
 
-    RowName("DELAY", 77, fonts)
-    FxKnob(Param.DELAY_SYNC, "SYNC", 0, 77)
-    FxKnob(Param.DELAY_TIME, "TIME", 1, 77, dimmed = synced, readout = if (synced) "synced" else null)
-    FxKnob(Param.DELAY_REPEATS, "REPEATS", 2, 77)
-    FxKnob(Param.DELAY_WOW, "WOW", 3, 77)
-    FxKnob(Param.DELAY_MIX, "MIX", 4, 77)
+    RowName("DELAY", 72, fonts)
+    FxKnob(Param.DELAY_SYNC, "SYNC", 0, 72)
+    FxKnob(Param.DELAY_TIME, "TIME", 1, 72, dimmed = synced, readout = if (synced) "synced" else null)
+    FxKnob(Param.DELAY_REPEATS, "REPEATS", 2, 72)
+    FxKnob(Param.DELAY_WOW, "WOW", 3, 72)
+    FxKnob(Param.DELAY_MIX, "MIX", 4, 72)
 
-    RowName("REVERB", 181, fonts)
-    FxKnob(Param.REVERB_DECAY, "DECAY", 0, 181)
-    FxKnob(Param.REVERB_TONE, "TONE", 1, 181)
-    FxKnob(Param.REVERB_MIX, "MIX", 4, 181) // under the delay's mix
+    // The reverb's type and freeze, between the two rows of knobs.
+    val type = state.value(Param.REVERB_TYPE).toInt()
+    listOf("Room", "Hall", "Plate").forEachIndexed { index, name ->
+        PushButton(
+            name.uppercase(), Modifier.at(76 + 66 * index, 118).size(62.dp, 32.dp), fonts,
+            lamp = type == index, textSize = 11.5f, description = "Reverb $name", narrow = true,
+        ) { state.set(Param.REVERB_TYPE, index.toFloat()) }
+    }
+    val frozen = state.value(Param.REVERB_FREEZE) >= 0.5f
+    PushButton(
+        "FREEZE", Modifier.at(334, 118).size(62.dp, 32.dp), fonts,
+        lamp = frozen, textSize = 11.5f, description = "Freeze", narrow = true,
+    ) { state.set(Param.REVERB_FREEZE, if (frozen) 0f else 1f) }
+
+    RowName("REVERB", 193, fonts)
+    FxKnob(Param.REVERB_DECAY, "DECAY", 0, 193)
+    FxKnob(Param.REVERB_TONE, "TONE", 1, 193)
+    FxKnob(Param.REVERB_PREDELAY, "PRE", 2, 193)
+    FxKnob(Param.REVERB_MOD, "MOD", 3, 193)
+    FxKnob(Param.REVERB_MIX, "MIX", 4, 193) // under the delay's mix
 }
 
 private fun DrawScope.drawFrames(board: BoardSize) {

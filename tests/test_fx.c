@@ -170,6 +170,99 @@ static void test_reverb_level(void)
     tandem_fx_destroy(fx);
 }
 
+static void noise(int frames)
+{
+    int i;
+    srand(4);
+    for (i = 0; i < LEN; ++i)
+        in[i] = i < frames ? (float)((rand() % 2001 - 1000) / 5000.0) : 0.0f;
+}
+
+static double energy(int from, int to)
+{
+    double e = 0;
+    int i;
+    for (i = 2 * from; i < 2 * to; ++i)
+        e += (double)out[i] * out[i];
+    return e;
+}
+
+/* Every type keeps about the same level and decay, with or without modulation. */
+static void test_reverb_types(void)
+{
+    int type, mod, i;
+    for (type = 0; type < 3; ++type) {
+        for (mod = 0; mod < 2; ++mod) {
+            tandem_fx *fx = make(0.0f, 1.0f);
+            double measured, level;
+            tandem_fx_set_param(fx, TANDEM_FX_REVERB_TYPE, (float)type);
+            tandem_fx_set_param(fx, TANDEM_FX_REVERB_MOD, (float)mod);
+            tandem_fx_set_param(fx, TANDEM_FX_REVERB_DECAY, 2.0f);
+            tandem_fx_set_param(fx, TANDEM_FX_REVERB_TONE, 12000.0f);
+            tandem_fx_reset(fx);
+            impulse();
+            tandem_fx_process(fx, in, out, LEN);
+            measured = decay_time();
+            tandem_fx_reset(fx);
+            noise(SR * 4);
+            tandem_fx_process(fx, in, out, SR * 4);
+            level = 0;
+            for (i = SR * 2; i < SR * 4; ++i)
+                level += (double)in[i] * in[i];
+            level = 10 * log10(energy(SR * 2, SR * 4) / 2 / level);
+            printf("     type %d mod %d: decay %.2f s, level %+.1f dB\n", type, mod, measured, level);
+            CHECK(measured > 1.2 && measured < 2.4, "decay time");
+            CHECK(fabs(level) < 6.0, "reverb level");
+            tandem_fx_destroy(fx);
+        }
+    }
+}
+
+static void test_predelay(void)
+{
+    tandem_fx *fx = make(0.0f, 1.0f);
+    int i, plain = -1, late = -1;
+    impulse();
+    tandem_fx_process(fx, in, out, SR);
+    for (i = 100; i < SR && plain < 0; ++i)
+        if (fabs(out[2 * i]) > 0.001) plain = i;
+    tandem_fx_set_param(fx, TANDEM_FX_REVERB_PREDELAY, 0.1f);
+    tandem_fx_reset(fx);
+    tandem_fx_process(fx, in, out, SR);
+    for (i = 100; i < SR && late < 0; ++i)
+        if (fabs(out[2 * i]) > 0.001) late = i;
+    CHECK(plain > 0 && abs(late - plain - SR / 10) <= 2, "pre-delay moved the tail from %d to %d", plain, late);
+    tandem_fx_destroy(fx);
+}
+
+static void test_freeze(void)
+{
+    tandem_fx *fx = make(0.0f, 1.0f);
+    double early, later;
+    tandem_fx_set_param(fx, TANDEM_FX_REVERB_DECAY, 1.0f);
+    tandem_fx_set_param(fx, TANDEM_FX_REVERB_MOD, 1.0f);
+    tandem_fx_reset(fx);
+    noise(SR);
+    tandem_fx_process(fx, in, out, SR);
+    tandem_fx_set_param(fx, TANDEM_FX_REVERB_FREEZE, 1.0f);
+    noise(0);
+    tandem_fx_process(fx, in, out, LEN);
+    early = energy(SR, SR * 2);
+    later = energy(SR * 7, LEN);
+    CHECK(early > 1.0 && fabs(10 * log10(later / early)) < 0.5, "frozen tail went from %g to %g", early, later);
+
+    noise(LEN); /* new input stays out, so the dry sound is all that is added */
+    tandem_fx_set_param(fx, TANDEM_FX_REVERB_MIX, 1.0f);
+    tandem_fx_process(fx, in, out, LEN);
+    CHECK(fabs(10 * log10(energy(SR * 7, LEN) / later)) < 0.5, "input got into a frozen tail");
+
+    tandem_fx_set_param(fx, TANDEM_FX_REVERB_FREEZE, 0.0f);
+    noise(0);
+    tandem_fx_process(fx, in, out, LEN);
+    CHECK(energy(SR * 6, LEN) < 1.0e-6, "tail did not end after release");
+    tandem_fx_destroy(fx);
+}
+
 static void test_stress_and_tail(void)
 {
     const double rates[] = { 8000, 44100, 96000, 192000 };
@@ -213,6 +306,9 @@ int main(void)
     test_repeats();
     test_reverb();
     test_reverb_level();
+    test_reverb_types();
+    test_predelay();
+    test_freeze();
     test_stress_and_tail();
     printf(failures ? "%d check(s) failed\n" : "all effect tests passed\n", failures);
     return failures != 0;

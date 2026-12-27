@@ -24,12 +24,25 @@
 #define DIFFUSERS 4
 #define REVERB_INPUT_GAIN 0.3
 #define REVERB_OUTPUT_GAIN 0.6
+#define REVERB_TYPES 3
+#define MAX_PREDELAY_SECONDS 0.25
+#define MOD_SECONDS 0.0006 /* how far modulation moves the end of a line */
 
 static const double line_seconds[LINES] = {
     0.0297, 0.0371, 0.0411, 0.0437, 0.0530, 0.0599, 0.0673, 0.0731
 };
 static const double diffuser_seconds[DIFFUSERS] = { 0.0048, 0.0036, 0.0127, 0.0093 };
-static const double diffuser_gain[DIFFUSERS] = { 0.70, 0.70, 0.625, 0.625 };
+/* Room, hall and plate: the size of the tank against the hall's, and how
+ * strongly the input is smeared. */
+static const char *const type_names[REVERB_TYPES] = { "Room", "Hall", "Plate" };
+static const double type_size[REVERB_TYPES] = { 0.42, 1.0, 0.62 };
+static const double diffuser_gain[REVERB_TYPES][DIFFUSERS] = {
+    { 0.70, 0.70, 0.625, 0.625 },
+    { 0.70, 0.70, 0.625, 0.625 },
+    { 0.75, 0.75, 0.70, 0.70 }
+};
+/* Each line wanders at its own speed, so they never move together. */
+static const double mod_hz[LINES] = { 0.50, 0.61, 0.73, 0.83, 0.97, 1.07, 1.19, 1.31 };
 /* Two uncorrelated mixes of the lines make the stereo image. */
 static const double left_sign[LINES] = { 1, -1, 1, -1, 1, -1, 1, -1 };
 static const double right_sign[LINES] = { 1, 1, -1, -1, 1, 1, -1, -1 };
@@ -53,6 +66,10 @@ static const tandem_param_info infos[TANDEM_FX_PARAM_COUNT] = {
     { "fx_reverb_tone", "Reverb Tone", 1000.0f, 12000.0f, 5000.0f, TANDEM_CURVE_LOG },
     { "fx_reverb_mix", "Reverb Mix", 0.0f, 1.0f, 0.0f, TANDEM_CURVE_LINEAR },
     { "fx_delay_sync", "Delay Sync", 0.0f, SYNC_COUNT - 1, 5.0f, TANDEM_CURVE_STEPPED }, /* dotted eighth */
+    { "fx_reverb_type", "Reverb Type", 0.0f, REVERB_TYPES - 1, 1.0f, TANDEM_CURVE_STEPPED }, /* hall */
+    { "fx_reverb_predelay", "Reverb Pre-delay", 0.0f, (float)MAX_PREDELAY_SECONDS, 0.0f, TANDEM_CURVE_LINEAR },
+    { "fx_reverb_mod", "Reverb Modulation", 0.0f, 1.0f, 0.0f, TANDEM_CURVE_LINEAR },
+    { "fx_reverb_freeze", "Reverb Freeze", 0.0f, 1.0f, 0.0f, TANDEM_CURVE_STEPPED },
 };
 
 const tandem_param_info *tandem_fx_get_param_info(int param)
@@ -108,7 +125,12 @@ void tandem_fx_param_format(int param, float value, char *text, size_t size)
 
     if (param == TANDEM_FX_DELAY_SYNC) {
         snprintf(text, size, "%s", sync_names[(int)(value + 0.5f)]);
-    } else if (param == TANDEM_FX_DELAY_TIME || param == TANDEM_FX_REVERB_DECAY) {
+    } else if (param == TANDEM_FX_REVERB_TYPE) {
+        snprintf(text, size, "%s", type_names[(int)(value + 0.5f)]);
+    } else if (param == TANDEM_FX_REVERB_FREEZE) {
+        snprintf(text, size, "%s", value >= 0.5f ? "On" : "Off");
+    } else if (param == TANDEM_FX_DELAY_TIME || param == TANDEM_FX_REVERB_DECAY
+               || param == TANDEM_FX_REVERB_PREDELAY) {
         if (value < 0.9995f)
             snprintf(text, size, "%d ms", (int)(value * 1000.0f + 0.5f));
         else
@@ -146,6 +168,10 @@ struct tandem_fx {
 
     ring diffuser[DIFFUSERS];
     ring line[LINES];
+    ring predelay;
+    double predelay_samples, mod, freeze;
+    double line_length[LINES], line_target[LINES]; /* in samples */
+    double mod_phase[LINES];
     double line_gain[LINES];
     double line_damped[LINES];
     double tone_coef;
@@ -192,10 +218,13 @@ static double ring_read(const ring *r, double delay)
 
 static void update_reverb(tandem_fx *fx)
 {
+    const double size = type_size[(int)fx->param[TANDEM_FX_REVERB_TYPE]];
     int i;
     /* Each pass through a line loses its share of 60 dB per decay time. */
-    for (i = 0; i < LINES; ++i)
-        fx->line_gain[i] = pow(10.0, -3.0 * (fx->line[i].size / fx->rate) / fx->param[TANDEM_FX_REVERB_DECAY]);
+    for (i = 0; i < LINES; ++i) {
+        fx->line_target[i] = floor(line_seconds[i] * size * fx->rate);
+        fx->line_gain[i] = pow(10.0, -3.0 * (fx->line_target[i] / fx->rate) / fx->param[TANDEM_FX_REVERB_DECAY]);
+    }
     fx->tone_coef = 1.0 - exp(-2.0 * PI * fx->param[TANDEM_FX_REVERB_TONE] / fx->rate);
 }
 
@@ -215,7 +244,9 @@ tandem_fx *tandem_fx_create(double sample_rate)
     for (i = 0; i < DIFFUSERS; ++i)
         ok &= ring_alloc(&fx->diffuser[i], (int)(diffuser_seconds[i] * sample_rate));
     for (i = 0; i < LINES; ++i)
-        ok &= ring_alloc(&fx->line[i], (int)(line_seconds[i] * sample_rate));
+        /* Room to spare for modulation and interpolation. */
+        ok &= ring_alloc(&fx->line[i], (int)((line_seconds[i] + 2.0 * MOD_SECONDS) * sample_rate) + 8);
+    ok &= ring_alloc(&fx->predelay, (int)(MAX_PREDELAY_SECONDS * sample_rate) + 8);
     if (!ok) {
         tandem_fx_destroy(fx);
         return NULL;
@@ -239,6 +270,7 @@ void tandem_fx_destroy(tandem_fx *fx)
     if (fx == NULL)
         return;
     free(fx->tape.data);
+    free(fx->predelay.data);
     for (i = 0; i < DIFFUSERS; ++i)
         free(fx->diffuser[i].data);
     for (i = 0; i < LINES; ++i)
@@ -286,11 +318,17 @@ void tandem_fx_reset(tandem_fx *fx)
     fx->lowpass = fx->highpass = 0.0;
     fx->wow_phase = fx->flutter_phase = 0.0;
     ring_clear(&fx->tape);
+    ring_clear(&fx->predelay);
+    fx->predelay_samples = fx->param[TANDEM_FX_REVERB_PREDELAY] * fx->rate;
+    fx->mod = fx->param[TANDEM_FX_REVERB_MOD];
+    fx->freeze = fx->param[TANDEM_FX_REVERB_FREEZE];
     for (i = 0; i < DIFFUSERS; ++i)
         ring_clear(&fx->diffuser[i]);
     for (i = 0; i < LINES; ++i) {
         ring_clear(&fx->line[i]);
         fx->line_damped[i] = 0.0;
+        fx->line_length[i] = fx->line_target[i];
+        fx->mod_phase[i] = 2.0 * PI * i / LINES;
     }
 }
 
@@ -305,7 +343,7 @@ void tandem_fx_set_param(tandem_fx *fx, int param, float value)
     if (value == fx->param[param])
         return;
     fx->param[param] = value;
-    if (param == TANDEM_FX_REVERB_DECAY || param == TANDEM_FX_REVERB_TONE)
+    if (param == TANDEM_FX_REVERB_DECAY || param == TANDEM_FX_REVERB_TONE || param == TANDEM_FX_REVERB_TYPE)
         update_reverb(fx);
 }
 
@@ -348,27 +386,68 @@ static double tape_delay(tandem_fx *fx, double in)
     return head;
 }
 
+/* Moves value towards target and lands on it exactly. */
+static void glide(double *value, double target, double coef, double close)
+{
+    *value += (target - *value) * coef;
+    if (fabs(target - *value) < close)
+        *value = target;
+}
+
+static double predelay(tandem_fx *fx, double in)
+{
+    const ring *r = &fx->predelay;
+    double at, frac;
+    int i;
+
+    ring_push(&fx->predelay, in);
+    at = r->pos - 1 - fx->predelay_samples;
+    if (at < 0.0)
+        at += r->size;
+    i = (int)at;
+    frac = at - i;
+    return r->data[i % r->size] + frac * (r->data[(i + 1) % r->size] - r->data[i % r->size]);
+}
+
 static void reverb(tandem_fx *fx, double in, double *left, double *right)
 {
     double out[LINES], mix[LINES];
+    const int type = (int)fx->param[TANDEM_FX_REVERB_TYPE];
     int i, step;
+
+    glide(&fx->predelay_samples, fx->param[TANDEM_FX_REVERB_PREDELAY] * fx->rate, fx->inertia_coef, 0.01);
+    glide(&fx->mod, fx->param[TANDEM_FX_REVERB_MOD], fx->smooth_coef, 1.0e-5);
+    glide(&fx->freeze, fx->param[TANDEM_FX_REVERB_FREEZE], fx->smooth_coef, 1.0e-5);
+    in = predelay(fx, in);
 
     /* All-pass chain smears the input before it reaches the tank. */
     for (i = 0; i < DIFFUSERS; ++i) {
         ring *r = &fx->diffuser[i];
         const double delayed = r->data[r->pos];
-        const double w = in + diffuser_gain[i] * delayed;
-        in = delayed - diffuser_gain[i] * w;
+        const double w = in + diffuser_gain[type][i] * delayed;
+        in = delayed - diffuser_gain[type][i] * w;
         ring_push(r, w);
     }
 
     *left = *right = 0.0;
     for (i = 0; i < LINES; ++i) {
-        out[i] = fx->line[i].data[fx->line[i].pos];
+        double delay, held;
+
+        glide(&fx->line_length[i], fx->line_target[i], fx->inertia_coef, 0.01);
+        delay = fx->line_length[i];
+        /* A frozen tail stands still: moving it would slowly wear it away. */
+        if (fx->mod > 0.0 && fx->freeze < 1.0) {
+            fx->mod_phase[i] += 2.0 * PI * mod_hz[i] / fx->rate;
+            if (fx->mod_phase[i] > 2.0 * PI) fx->mod_phase[i] -= 2.0 * PI;
+            delay += fx->mod * (1.0 - fx->freeze) * MOD_SECONDS * fx->rate * sin(fx->mod_phase[i]);
+        }
+        out[i] = ring_read(&fx->line[i], delay);
         *left += left_sign[i] * out[i];
         *right += right_sign[i] * out[i];
         fx->line_damped[i] = flush(fx->line_damped[i] + fx->tone_coef * (out[i] - fx->line_damped[i]));
-        mix[i] = fx->line_gain[i] * fx->line_damped[i];
+        /* Freezing takes away the damping and the decay. */
+        held = fx->line_damped[i] + fx->freeze * (out[i] - fx->line_damped[i]);
+        mix[i] = (fx->line_gain[i] + fx->freeze * (1.0 - fx->line_gain[i])) * held;
     }
     *left *= REVERB_OUTPUT_GAIN;
     *right *= REVERB_OUTPUT_GAIN;
@@ -384,7 +463,8 @@ static void reverb(tandem_fx *fx, double in, double *left, double *right)
         }
     }
     for (i = 0; i < LINES; ++i)
-        ring_push(&fx->line[i], mix[i] * 0.35355339059327373 + in * REVERB_INPUT_GAIN);
+        ring_push(&fx->line[i], mix[i] * 0.35355339059327373
+                                 + in * REVERB_INPUT_GAIN * (1.0 - fx->freeze));
 }
 
 void tandem_fx_process(tandem_fx *fx, const float *in, float *out, int frames)

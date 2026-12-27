@@ -45,7 +45,10 @@ class SynthState(val synth: SynthApi, private val preferences: SharedPreferences
     init {
         preferences?.let { saved ->
             for (i in 0 until Param.COUNT) {
-                values[i].floatValue = saved.getFloat(synth.paramId(i), values[i].floatValue)
+                // Freeze is not restored: there would be no tail to hold.
+                if (i != Param.REVERB_FREEZE) {
+                    values[i].floatValue = saved.getFloat(synth.paramId(i), values[i].floatValue)
+                }
             }
             saved.getString("steps", null)?.split(",")?.forEachIndexed { i, text ->
                 val code = text.toIntOrNull()

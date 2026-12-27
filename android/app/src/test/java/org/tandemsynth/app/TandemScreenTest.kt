@@ -30,12 +30,14 @@ private class FakeSynth : SynthApi {
     val steps = arrayOfNulls<Step>(SEQ_STEPS)
 
     private fun stepped(p: Int) = p == Param.VCO1_WAVE || p == Param.VCO2_WAVE || p == Param.VCO1_PWM_DIVIDE ||
-        p == Param.VCO2_PWM_DIVIDE || p == Param.DELAY_SYNC
+        p == Param.VCO2_PWM_DIVIDE || p == Param.DELAY_SYNC ||
+        p == Param.REVERB_TYPE || p == Param.REVERB_FREEZE
 
     private fun max(p: Int) = when (p) {
         Param.VCO1_WAVE, Param.VCO2_WAVE -> 2f
         Param.VCO1_PWM_DIVIDE, Param.VCO2_PWM_DIVIDE -> 16f
         Param.DELAY_SYNC -> 8f
+        Param.REVERB_TYPE -> 2f
         else -> 1f
     }
 
@@ -113,6 +115,21 @@ class TandemScreenTest {
         node("Effects page").performTouchInput { advanceEventTime(1000); click() }
         node("param ${Param.VCO1_FREQ}").assertExists()
         compose.runOnIdle { assertTrue("effects stay on when the page closes", state.effectsOn) }
+    }
+
+    @Test
+    fun reverbTypeAndFreeze() {
+        node("Effects page").performTouchInput { click() }
+        node("Reverb Plate").performTouchInput { click() }
+        node("Freeze").performTouchInput { click() }
+        compose.runOnIdle {
+            assertEquals(2f, synth.values[Param.REVERB_TYPE])
+            assertEquals(1f, synth.values[Param.REVERB_FREEZE])
+        }
+        node("Freeze").performTouchInput { advanceEventTime(500); click() }
+        compose.runOnIdle { assertEquals(0f, synth.values[Param.REVERB_FREEZE]) }
+        node("param ${Param.REVERB_PREDELAY}").assertExists()
+        node("param ${Param.REVERB_MOD}").assertExists()
     }
 
     @Test

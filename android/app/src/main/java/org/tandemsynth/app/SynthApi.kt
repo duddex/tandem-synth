@@ -28,10 +28,15 @@ object Param {
     const val REVERB_MIX = 22
     const val DELAY_SYNC = 23
 
-    const val TEMPO = 24
-    const val STEP_RATE = 25
-    const val LOOP_LENGTH = 26
-    const val COUNT = 27
+    const val REVERB_TYPE = 24
+    const val REVERB_PREDELAY = 25
+    const val REVERB_MOD = 26
+    const val REVERB_FREEZE = 27
+
+    const val TEMPO = 28
+    const val STEP_RATE = 29
+    const val LOOP_LENGTH = 30
+    const val COUNT = 31
 }
 
 const val SEQ_STEPS = 16
