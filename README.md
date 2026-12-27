@@ -5,6 +5,20 @@ instruments: two oscillators with a divided-sawtooth PWM, a four-pole ladder
 filter and two attack/decay envelopes. "Tandem" is a working name. The project
 is not affiliated with any hardware maker.
 
+## Screenshots
+
+### Android
+
+![Android app with the oscillator page](docs/screenshots/android-synth.png)
+
+| Sequencer | Effects |
+|---|---|
+| ![16-step sequencer](docs/screenshots/android-sequencer.png) | ![Tape delay and reverb](docs/screenshots/android-effects.png) |
+
+### Desktop
+
+![Desktop standalone app](docs/screenshots/desktop.png)
+
 ## Layout
 
 | Folder | Contents |
@@ -13,6 +27,7 @@ is not affiliated with any hardware maker.
 | `desktop/` | JUCE 9 standalone app, VST3 and AU |
 | `android/` | Kotlin and Compose app, Oboe and NDK |
 | `tests/` | Core, effects, sequencer and processor tests |
+| `docs/` | Screenshots |
 | `assets/` | Fonts (SIL Open Font License) |
 
 ## Build the desktop app and plugins
@@ -40,6 +55,44 @@ Robolectric, so no phone or emulator is needed for them.
 cd android
 ./gradlew testDebugUnitTest assembleDebug
 ```
+
+## Install the APK on a phone
+
+The build above writes `android/app/build/outputs/apk/debug/app-debug.apk`.
+It runs on Android 7 or newer.
+
+**On the phone, without a computer connection**
+
+1. Copy the APK to the phone, for example by USB or cloud storage.
+2. Open it in the Files app.
+3. If Android blocks it, tap **Settings** in the message, allow that app to
+   install unknown apps, and go back.
+4. Tap **Install**. Play Protect may warn about an unknown developer.
+
+**From a computer, with adb**
+
+1. On the phone, open **Settings > About phone** and tap **Build number** seven
+   times. Then turn on **USB debugging** under **Developer options**.
+2. Connect the phone and accept the debugging prompt on it.
+3. Run:
+
+```sh
+adb install -r android/app/build/outputs/apk/debug/app-debug.apk
+```
+
+Menu names differ a little between phone makers.
+
+**If the update is refused** ("App not installed", or
+`INSTALL_FAILED_UPDATE_INCOMPATIBLE`), the installed copy was signed with a
+different key, usually because it was built on another computer. Uninstall it
+first, which also deletes its saved settings:
+
+```sh
+adb uninstall org.tandemsynth.app
+```
+
+A debug APK is for testing only. A release build (`./gradlew assembleRelease`)
+comes out unsigned and has to be signed with your own key before it installs.
 
 ## Playing
 
