@@ -263,7 +263,27 @@ class TandemScreenTest {
         pressLowestKey()
         repeat(5) { node("Octave down").performTouchInput { click(); advanceEventTime(500) } }
         pressLowestKey()
-        compose.runOnIdle { assertEquals(listOf(36, 60, 12), synth.notes) }
+        // Two octaves on a phone.
+        compose.runOnIdle { assertEquals(listOf(48, 72, 24), synth.notes) }
+    }
+
+    private fun playOuterKeys() = node("Keyboard").performTouchInput {
+        click(Offset(3f, height - 3f))
+        click(Offset(width - 3f, height - 3f))
+    }
+
+    @Test
+    @Config(sdk = [35], qualifiers = "w640dp-h360dp-land-xhdpi")
+    fun smallPhoneHasAnOctaveAndAHalf() {
+        playOuterKeys()
+        compose.runOnIdle { assertEquals(listOf(48, 65), synth.notes) }
+    }
+
+    @Test
+    @Config(sdk = [35], qualifiers = "w1024dp-h768dp-land-mdpi")
+    fun tabletHasThreeOctaves() {
+        playOuterKeys()
+        compose.runOnIdle { assertEquals(listOf(36, 72), synth.notes) }
     }
 
     @Test
@@ -274,6 +294,6 @@ class TandemScreenTest {
             up(0)
             up(1)
         }
-        compose.runOnIdle { assertEquals(listOf(36, 72), synth.notes) }
+        compose.runOnIdle { assertEquals(listOf(48, 72), synth.notes) }
     }
 }

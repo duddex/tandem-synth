@@ -74,6 +74,8 @@ fun TandemScreen(state: SynthState, onSetup: () -> Unit) {
         // One board unit becomes one dp.
         val scale = minOf(widthPx / MIN_WIDTH, heightPx / MIN_HEIGHT).takeIf { it > 0f } ?: density.density
         val board = BoardSize(widthPx / scale, heightPx / scale)
+        // By the screen's real size, not the board's: it decides how wide a key is to a finger.
+        val keyboard = keyboardFor(constraints.maxWidth / density.density, constraints.maxHeight / density.density)
 
         Canvas(Modifier.fillMaxSize()) {
             val keys = top + board.keysTop * scale
@@ -83,14 +85,14 @@ fun TandemScreen(state: SynthState, onSetup: () -> Unit) {
 
         CompositionLocalProvider(LocalDensity provides Density(scale, 1f)) {
             Box(Modifier.offset { IntOffset(left, top) }) {
-                Board(state, fonts, board, onSetup)
+                Board(state, fonts, board, keyboard, onSetup)
             }
         }
     }
 }
 
 @Composable
-private fun Board(state: SynthState, fonts: Fonts, board: BoardSize, onSetup: () -> Unit) {
+private fun Board(state: SynthState, fonts: Fonts, board: BoardSize, keyboard: KeyboardLayout, onSetup: () -> Unit) {
     Box(Modifier.size(board.width.dp, board.height.dp)) {
         Canvas(Modifier.fillMaxSize()) { drawFrames(board) }
 
@@ -182,7 +184,7 @@ private fun Board(state: SynthState, fonts: Fonts, board: BoardSize, onSetup: ()
             textSize = 24f, description = "Octave down",
         ) { state.octave -= 1 }
         val keys = board.keysTop + 7
-        Keyboard(state, Modifier.at(62f, keys).size((board.width - 62).dp, (board.height - keys).dp))
+        Keyboard(state, keyboard, Modifier.at(62f, keys).size((board.width - 62).dp, (board.height - keys).dp))
     }
 }
 

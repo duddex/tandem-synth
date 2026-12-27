@@ -25,6 +25,8 @@ The synth plays one note at a time. MIDI note 60 plays the pitches set on the
 two **FREQUENCY** knobs (two octaves either side of middle C, 261.6 Hz), and other
 notes move both oscillators together. The standalone and Android apps have an
 on-screen keyboard (notes 36-72), which Android can shift by up to two octaves.
+On phones the Android keyboard has wider keys: two octaves from note 48, or one
+and a half on screens narrower than 700 dp.
 Plugins use the host's MIDI.
 
 ### Envelopes
