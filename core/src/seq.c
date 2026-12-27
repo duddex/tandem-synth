@@ -102,6 +102,12 @@ void tandem_seq_set_param(tandem_seq *seq, int param, float value)
     seq->param[param] = floorf(clampf(value, info->min_value, info->max_value) + 0.5f);
 }
 
+void tandem_seq_set_tempo(tandem_seq *seq, double bpm)
+{
+    if (bpm >= 20.0 && bpm <= 400.0)
+        seq->param[TANDEM_SEQ_TEMPO] = (float)bpm;
+}
+
 void tandem_seq_set_step(tandem_seq *seq, int step, int offset, int on)
 {
     if (step < 0 || step >= TANDEM_SEQ_STEPS)

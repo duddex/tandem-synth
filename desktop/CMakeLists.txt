@@ -18,14 +18,18 @@ endif()
 
 juce_add_plugin(Tandem
     PRODUCT_NAME "Tandem"
-    COMPANY_NAME "Tandem"
-    BUNDLE_ID org.tandemsynth.tandem
-    PLUGIN_MANUFACTURER_CODE Tndm
+    COMPANY_NAME "duddex"
+    BUNDLE_ID com.duddex.tandemsynth
+    COMPANY_WEBSITE "https://github.com/duddex"
+    DESCRIPTION "Tandem - twin oscillator synthesizer"
+    PLUGIN_MANUFACTURER_CODE Ddex
     PLUGIN_CODE Tnd1
     FORMATS ${TANDEM_FORMATS}
     IS_SYNTH TRUE
     NEEDS_MIDI_INPUT TRUE
     NEEDS_MIDI_OUTPUT FALSE
+    IS_MIDI_EFFECT FALSE
+    EDITOR_WANTS_KEYBOARD_FOCUS FALSE
     VST3_CATEGORIES Instrument Synth
     AU_MAIN_TYPE kAudioUnitType_MusicDevice
     # Becomes the .ico on Windows and .icns on macOS.
@@ -56,7 +60,7 @@ target_compile_definitions(Tandem PUBLIC
 
 target_link_libraries(Tandem
     PRIVATE
-        tandem_core
+        tandem_fx
         TandemAssets
         juce::juce_audio_utils
     PUBLIC

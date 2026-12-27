@@ -1,7 +1,7 @@
 /* Tandem effects: a tape delay into a stereo reverb. Plain C99.
  *
- * Separate from the synth core; only the Android app uses it. Like the synth,
- * an instance belongs to one thread.
+ * Separate from the synth core. Like the synth, an instance belongs to one
+ * thread.
  */
 #ifndef TANDEM_FX_H
 #define TANDEM_FX_H

@@ -1,7 +1,17 @@
 #pragma once
 
 #include <juce_audio_utils/juce_audio_utils.h>
-#include <tandem/synth.h>
+#include <tandem/fx.h>
+#include <tandem/seq.h>
+
+// Parameter numbers run through the three core tables in turn.
+constexpr int tandemFxBase = TANDEM_PARAM_COUNT;
+constexpr int tandemSeqBase = tandemFxBase + TANDEM_FX_PARAM_COUNT;
+constexpr int tandemParamCount = tandemSeqBase + TANDEM_SEQ_PARAM_COUNT;
+constexpr int tandemMaxOctave = 2;
+
+const tandem_param_info& tandemInfo (int index);
+juce::String tandemFormat (int index, float value);
 
 class TandemProcessor final : public juce::AudioProcessor
 {
@@ -20,7 +30,7 @@ public:
     const juce::String getName() const override              { return "Tandem"; }
     bool acceptsMidi() const override                        { return true; }
     bool producesMidi() const override                       { return false; }
-    double getTailLengthSeconds() const override             { return 10.0; }
+    double getTailLengthSeconds() const override             { return 20.0; }
 
     int getNumPrograms() override                            { return 1; }
     int getCurrentProgram() override                         { return 0; }
@@ -38,15 +48,42 @@ public:
     void setHold (bool shouldHold)      { hold = shouldHold; }
     bool isHeld() const                 { return hold; }
     int getNoteCounter() const          { return noteCounter; }
+    void setPlaying (bool shouldPlay)   { playing = shouldPlay; }
+    bool isPlaying() const              { return playing; }
+    int getSequencerPosition() const    { return position; } // -1 when stopped
+    int getRoot() const                 { return root; }
+    // The tempo a plugin takes from its host, or 0 when it uses its own.
+    double getHostTempo() const         { return hostTempo; }
+
+    // A step's pitch in semitones above the root, and whether it sounds.
+    struct Step { int offset; bool on; };
+    Step getStep (int step) const;
+    void setStep (int step, Step);
+
+    // The on-screen keyboard's octave shift, saved with the rest.
+    int getOctave() const               { return octave; }
+    void setOctave (int shift)          { octave = juce::jlimit (-tandemMaxOctave, tandemMaxOctave, shift); }
+
     juce::MidiKeyboardState keyboardState;
 
 private:
     void updateParameters();
+    double readHostTempo() const;
+    void render (float* left, float* right, int frames);
+    void resetSteps();
 
     juce::AudioProcessorValueTreeState state;
-    std::atomic<float>* values[TANDEM_PARAM_COUNT] {};
+    std::atomic<float>* values[tandemParamCount] {};
     std::unique_ptr<tandem_synth, decltype (&tandem_destroy)> synth { nullptr, &tandem_destroy };
+    std::unique_ptr<tandem_fx, decltype (&tandem_fx_destroy)> fx { nullptr, &tandem_fx_destroy };
+    std::unique_ptr<tandem_seq, decltype (&tandem_seq_destroy)> seq { nullptr, &tandem_seq_destroy };
     std::atomic<bool> hold { false };
+    std::atomic<bool> playing { false };
+    std::atomic<int> position { -1 };
+    std::atomic<int> root { TANDEM_SEQ_DEFAULT_ROOT };
+    std::atomic<double> hostTempo { 0.0 };
+    std::atomic<int> steps[TANDEM_SEQ_STEPS]; // offset * 2 + on
+    std::atomic<int> octave { 0 };
     std::atomic<int> triggerRequests { 0 };
     std::atomic<int> noteCounter { 0 };
     int handledTriggers = 0;

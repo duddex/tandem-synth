@@ -2,8 +2,12 @@
 
 A monophonic two-oscillator synthesizer in the spirit of semi-modular twin-VCO
 instruments: two oscillators with a divided-sawtooth PWM, a four-pole ladder
-filter and two attack/decay envelopes. The project is not affiliated with any
-hardware maker.
+filter and two attack/decay envelopes.
+
+The envelopes are the unusual part. They have no sustain or release, and one
+that is still in its attack ignores new triggers. With different attack times,
+the filter and the volume follow the same notes in different rhythms (see
+[Envelopes](#envelopes)).
 
 ## Screenshots
 
@@ -19,15 +23,56 @@ hardware maker.
 
 ![Desktop standalone app](docs/screenshots/desktop.png)
 
+| Sequencer | Effects |
+|---|---|
+| ![Desktop sequencer page](docs/screenshots/desktop-sequencer.png) | ![Desktop effects page](docs/screenshots/desktop-effects.png) |
+
+## Effects
+
+The **FX** button swaps the oscillators for a tape delay (sync, time, repeats,
+wow, mix) into a stereo reverb. Both mixes start at zero, which leaves the
+synth's sound unchanged. Repeats above about 90 % build up on
+their own. Changing the time glides like a tape machine. With sync at anything
+but Free, the delay follows the sequencer's tempo (dotted eighth by default).
+
+### Reverb
+
+| Control | What it does |
+|---|---|
+| **ROOM** | A small, tight space |
+| **HALL** | A large space (the default) |
+| **PLATE** | In between in size, with a denser tail |
+| **DECAY** | Length of the tail, 0.3 to 12 seconds |
+| **TONE** | How fast the highs die away, 1 to 12 kHz; lower is darker |
+| **PRE** | Delay before the tail starts, up to 250 ms |
+| **MOD** | Slowly varies the reverb's delay lines for a lusher, less metallic tail |
+| **MIX** | Balance between the dry sound and the reverb |
+| **FREEZE** | Holds the current tail and lets no new sound into it, so you can play over it |
+
+To use Freeze, turn up **MIX**, play, and press it while the tail is still
+ringing. It is always off when the app or a saved project is opened.
+
+## Sequencer
+
+The **SEQ** button swaps the oscillators for 16 steps with tempo, step length
+(1/4, 1/8, 1/16) and loop length. Tap a step to switch it on or off and drag it
+up or down for its pitch, up to two octaves each way. **PLAY** works from every
+page. While it runs, keys and MIDI notes move the root instead of playing. The
+envelopes still ignore steps that arrive during their attack. The Android
+sequencer stops when the app goes to the background.
+
+The apps use their own **TEMPO**. A plugin follows the host's tempo, for the
+sequencer and the synced delay, and uses **TEMPO** only if the host gives none.
+**PLAY** still starts and stops it, not the host's transport.
+
 ## Playing
 
 The synth plays one note at a time. MIDI note 60 plays the pitches set on the
 two **FREQUENCY** knobs (two octaves either side of middle C, 261.6 Hz), and other
-notes move both oscillators together. The standalone and Android apps have an
-on-screen keyboard (notes 36-72), which Android can shift by up to two octaves.
-On phones the Android keyboard has wider keys: two octaves from note 48, or one
-and a half on screens narrower than 700 dp.
-Plugins use the host's MIDI.
+notes move both oscillators together. The apps and plugins have an on-screen
+keyboard (notes 36-72), which can be shifted by up to two octaves. On phones the
+Android keyboard has wider keys: two octaves from note 48, or one and a half on
+screens narrower than 700 dp. Plugins also take the host's MIDI.
 
 ### Envelopes
 
@@ -81,16 +126,42 @@ otherwise.
 | Fine tuning | Desktop: Ctrl/Cmd/Shift-drag. Android: move the finger sideways while dragging |
 | Reset a knob | Double click or double tap |
 
+## Audio buffer (Android only)
+
+This setting is for Android. On the desktop, the buffer is set in the
+standalone app's **Options** menu or by the plugin host.
+
+A small buffer keeps the delay between touching a key and hearing it short, but
+a slower device may crackle. The choice is under **SETUP**, which also shows the
+buffer's size in milliseconds.
+
+| Setting | Behaviour |
+|---|---|
+| **AUTO** (default) | Starts small and grows after each dropout, up to eight bursts |
+| **×1 ×2 ×4 ×8** | A fixed number of bursts, the blocks the device's audio system works in |
+
+Raise it if you hear crackles. Some devices have a minimum, so the smallest
+settings can give the same size. Auto starts small again when the audio
+restarts, so a slow device may crackle briefly at first.
+
+Android 8.0 and older cannot count dropouts. There Auto uses a fixed ×4, and
+SETUP says that dropouts are not counted.
+
 ## Layout
 
 | Folder | Contents |
 |---|---|
-| `core/` | Sound engine in C99, shared by every build; effects and sequencer used by Android only |
+| `core/` | Sound engine, effects and sequencer in C99, shared by every build |
 | `desktop/` | JUCE 9 standalone app, VST3 and AU |
 | `android/` | Kotlin and Compose app, Oboe and NDK |
 | `tests/` | Core, effects, sequencer and processor tests |
 | `docs/` | Screenshots |
 | `assets/` | Fonts (SIL Open Font License) and the desktop icon |
+
+## License
+
+GNU Affero General Public License v3.0 (see `LICENSE`), matching the open-source
+option of JUCE.
 
 ## Build the desktop app and plugins
 
@@ -161,65 +232,8 @@ different key, usually because it was built on another computer. Uninstall it
 first, which also deletes its saved settings:
 
 ```sh
-adb uninstall org.tandemsynth.app
+adb uninstall com.duddex.tandemsynth
 ```
 
 A debug APK is for testing only. A release build (`./gradlew assembleRelease`)
 comes out unsigned and has to be signed with your own key before it installs.
-
-## Effects (Android only)
-
-The **FX** button swaps the oscillators for a tape delay (sync, time, repeats,
-wow, mix) into a stereo reverb. Both mixes start at zero, which leaves the
-synth's sound unchanged. Repeats above about 90 % build up on
-their own. Changing the time glides like a tape machine. With sync at anything
-but Free, the delay follows the sequencer's tempo (dotted eighth by default).
-
-### Reverb
-
-| Control | What it does |
-|---|---|
-| **ROOM** | A small, tight space |
-| **HALL** | A large space (the default) |
-| **PLATE** | In between in size, with a denser tail |
-| **DECAY** | Length of the tail, 0.3 to 12 seconds |
-| **TONE** | How fast the highs die away, 1 to 12 kHz; lower is darker |
-| **PRE** | Delay before the tail starts, up to 250 ms |
-| **MOD** | Slowly varies the reverb's delay lines for a lusher, less metallic tail |
-| **MIX** | Balance between the dry sound and the reverb |
-| **FREEZE** | Holds the current tail and lets no new sound into it, so you can play over it |
-
-To use Freeze, turn up **MIX**, play, and press it while the tail is still
-ringing. It is always off when the app starts.
-
-## Audio buffer (Android only)
-
-A small buffer keeps the delay between touching a key and hearing it short, but
-a slower device may crackle. The choice is under **SETUP**, which also shows the
-buffer's size in milliseconds.
-
-| Setting | Behaviour |
-|---|---|
-| **AUTO** (default) | Starts small and grows after each dropout, up to eight bursts |
-| **×1 ×2 ×4 ×8** | A fixed number of bursts, the blocks the device's audio system works in |
-
-Raise it if you hear crackles. Some devices have a minimum, so the smallest
-settings can give the same size. Auto starts small again when the audio
-restarts, so a slow device may crackle briefly at first.
-
-Android 8.0 and older cannot count dropouts. There Auto uses a fixed ×4, and
-SETUP says that dropouts are not counted.
-
-## Sequencer (Android only)
-
-The **SEQ** button swaps the oscillators for 16 steps with tempo, step length
-(1/4, 1/8, 1/16) and loop length. Tap a step to switch it on or off and drag it
-up or down for its pitch, up to two octaves each way. **PLAY** works from every
-page. While it runs, keys and MIDI notes move the root instead of playing. The
-envelopes still ignore steps that arrive during their attack. The sequencer
-stops when the app goes to the background.
-
-## License
-
-GNU Affero General Public License v3.0 (see `LICENSE`), matching the open-source
-option of JUCE.

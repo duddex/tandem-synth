@@ -1,4 +1,4 @@
-/* Tandem step sequencer. Plain C99. Only the Android app uses it.
+/* Tandem step sequencer. Plain C99.
  *
  * Sixteen steps, each a pitch in semitones above the root and on or off. The
  * synth's envelopes are attack/decay, so a step is just a note on; a step that
@@ -34,6 +34,9 @@ typedef struct tandem_seq tandem_seq;
 tandem_seq *tandem_seq_create(double sample_rate);
 void tandem_seq_destroy(tandem_seq *seq);
 void tandem_seq_set_param(tandem_seq *seq, int param, float value);
+/* A tempo from outside, such as a plugin host's: 20 to 400 and not rounded to
+ * whole numbers. It lasts until the tempo parameter is set again. */
+void tandem_seq_set_tempo(tandem_seq *seq, double bpm);
 void tandem_seq_set_step(tandem_seq *seq, int step, int offset, int on);
 void tandem_seq_set_root(tandem_seq *seq, int midi_note);
 int tandem_seq_get_root(const tandem_seq *seq);

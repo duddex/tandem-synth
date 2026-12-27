@@ -12,7 +12,7 @@ const juce::Colour orange { 0xfff09a4a };
 const juce::Colour amber  { 0xffffb347 };
 const juce::Colour frame  { 0xff6f8a8c };
 
-constexpr int panelWidth = 1200, panelHeight = 460, keyboardHeight = 220, woodWidth = 26;
+constexpr int panelWidth = 1200, panelHeight = 460, keyboardHeight = 220, woodWidth = 26, octaveWidth = 62;
 
 juce::Font condensed (float height, bool bold = false, float tracking = 0.08f)
 {
@@ -138,18 +138,28 @@ public:
             drawText (g, "+", condensed (13.0f), cream, row, juce::Justification::centredRight);
         }
 
-        char text[32];
-        tandem_param_format (index, (float) slider.getValue(), text, sizeof (text));
+        const auto text = readout.isNotEmpty() ? readout : tandemFormat (index, (float) slider.getValue());
         drawText (g, text, condensed (13.0f), amber, area.removeFromBottom (17.0f));
     }
 
     void setDimmed (bool dimmed)  { slider.setAlpha (dimmed ? 0.4f : 1.0f); }
+
+    // Shown instead of the value when not empty.
+    void setReadout (const juce::String& text)
+    {
+        if (readout != text)
+        {
+            readout = text;
+            repaint();
+        }
+    }
 
 private:
     const int index;
     const juce::String label;
     const int size;
     const bool signs;
+    juce::String readout;
     juce::Slider slider;
     juce::SliderParameterAttachment attachment;
 };
@@ -247,7 +257,7 @@ private:
 class LampButton final : public juce::Button
 {
 public:
-    explicit LampButton (const juce::String& caption) : juce::Button (caption) {}
+    explicit LampButton (const juce::String& caption, bool hasLamp = true) : juce::Button (caption), lamp (hasLamp) {}
 
     void paintButton (juce::Graphics& g, bool, bool down) override
     {
@@ -261,13 +271,109 @@ public:
         g.setColour (juce::Colours::black);
         g.drawRoundedRectangle (area.reduced (1), 5.0f, 2.0f);
 
-        drawLamp (g, { area.getX() + 18.0f, area.getCentreY() }, 9.0f, getToggleState() || (down && ! getClickingTogglesState()));
-        drawText (g, getName(), condensed (15.0f, true, 0.13f), ink, area.withTrimmedLeft (22.0f));
+        if (lamp)
+            drawLamp (g, { area.getX() + 18.0f, area.getCentreY() }, 9.0f, getToggleState() || (down && ! getClickingTogglesState()));
+        drawText (g, getButtonText(), condensed (15.0f, true, 0.13f), ink, area.withTrimmedLeft (lamp ? 22.0f : 0.0f));
     }
+
+private:
+    const bool lamp;
 };
 
 //==============================================================================
-// Three fixed octaves, multi-touch, no scrolling.
+// One sequencer step: click to switch it on or off, drag up or down for its pitch.
+class StepCell final : public juce::Component
+{
+public:
+    StepCell (TandemProcessor& p, int stepIndex) : processor (p), index (stepIndex)
+    {
+        setTitle ("Step " + juce::String (stepIndex + 1));
+    }
+
+    // Picks up what the sequencer is doing and what a restored state holds.
+    void refresh (bool isSounding, bool isOutsideLoop)
+    {
+        const auto now = processor.getStep (index);
+
+        if (now.offset != shown.offset || now.on != shown.on || isSounding != sounding || isOutsideLoop != outside)
+        {
+            shown = now;
+            sounding = isSounding;
+            outside = isOutsideLoop;
+            setAlpha (outside ? 0.3f : 1.0f);
+            repaint();
+        }
+    }
+
+    void paint (juce::Graphics& g) override
+    {
+        const auto area = getLocalBounds().toFloat().reduced (1.0f);
+        g.setColour (ink);
+        g.fillRoundedRectangle (area, 4.0f);
+        g.setColour (sounding ? amber : frame);
+        g.drawRoundedRectangle (area, 4.0f, 1.5f);
+        drawLamp (g, { area.getCentreX(), 14.0f }, 9.0f, sounding);
+
+        // Pitch: a marker above or below the root line.
+        const float top = 28.0f, bottom = (float) getHeight() - 30.0f, middle = (top + bottom) * 0.5f;
+        g.setColour (frame);
+        g.fillRect (10.0f, middle, (float) getWidth() - 20.0f, 1.0f);
+
+        if (shown.on)
+        {
+            const float y = middle - (float) shown.offset / (float) TANDEM_SEQ_MAX_OFFSET * (bottom - top) * 0.5f;
+            g.setColour (cream.withAlpha (0.35f));
+            g.fillRect (area.getCentreX() - 2.0f, juce::jmin (y, middle), 4.0f, std::abs (y - middle));
+            g.setColour (orange);
+            g.fillRoundedRectangle (8.0f, y - 5.0f, (float) getWidth() - 16.0f, 10.0f, 2.0f);
+        }
+
+        const auto text = ! shown.on ? juce::String ("off")
+                        : (shown.offset > 0 ? "+" : "") + juce::String (shown.offset);
+        drawText (g, text, condensed (13.0f), shown.on ? amber : frame,
+                  area.withTrimmedTop (area.getHeight() - 22.0f));
+    }
+
+    void mouseDown (const juce::MouseEvent&) override
+    {
+        startOffset = processor.getStep (index).offset;
+        dragging = false;
+    }
+
+    void mouseDrag (const juce::MouseEvent& e) override
+    {
+        const int dy = e.getDistanceFromDragStartY();
+        dragging = dragging || std::abs (dy) > 4;
+
+        if (dragging)
+            set ({ startOffset - juce::roundToInt ((float) dy / 4.0f), true });
+    }
+
+    void mouseUp (const juce::MouseEvent&) override
+    {
+        if (! dragging)
+        {
+            const auto step = processor.getStep (index);
+            set ({ step.offset, ! step.on });
+        }
+    }
+
+private:
+    void set (TandemProcessor::Step step)
+    {
+        processor.setStep (index, step);
+        refresh (sounding, outside);
+    }
+
+    TandemProcessor& processor;
+    const int index;
+    TandemProcessor::Step shown { 0, false };
+    bool sounding = false, outside = false, dragging = false;
+    int startOffset = 0;
+};
+
+//==============================================================================
+// Three octaves, shifted by the octave buttons. Multi-touch, no scrolling.
 class Keyboard final : public juce::Component, private juce::MidiKeyboardState::Listener, private juce::AsyncUpdater
 {
 public:
@@ -281,11 +387,20 @@ public:
             state.noteOff (1, note, 0.0f);
     }
 
+    void setOctave (int shift)
+    {
+        if (low != TANDEM_KEYBOARD_LOW_NOTE + 12 * shift)
+        {
+            low = TANDEM_KEYBOARD_LOW_NOTE + 12 * shift;
+            repaint();
+        }
+    }
+
     void paint (juce::Graphics& g) override
     {
         g.fillAll (juce::Colour (0xff0b0b0b));
 
-        for (int note = TANDEM_KEYBOARD_LOW_NOTE; note <= TANDEM_KEYBOARD_HIGH_NOTE; ++note)
+        for (int note = low; note <= high(); ++note)
         {
             if (isBlack (note))
                 continue;
@@ -302,7 +417,7 @@ public:
                           key.withTrimmedTop (key.getHeight() - 24));
         }
 
-        for (int note = TANDEM_KEYBOARD_LOW_NOTE; note <= TANDEM_KEYBOARD_HIGH_NOTE; ++note)
+        for (int note = low; note <= high(); ++note)
         {
             if (! isBlack (note))
                 continue;
@@ -332,17 +447,19 @@ public:
 private:
     static bool isBlack (int note)  { return juce::MidiMessage::isMidiNoteBlack (note); }
 
-    static int whiteKeysBelow (int note)
+    int high() const  { return low + TANDEM_KEYBOARD_HIGH_NOTE - TANDEM_KEYBOARD_LOW_NOTE; }
+
+    int whiteKeysBelow (int note) const
     {
         int count = 0;
-        for (int n = TANDEM_KEYBOARD_LOW_NOTE; n < note; ++n)
+        for (int n = low; n < note; ++n)
             count += isBlack (n) ? 0 : 1;
         return count;
     }
 
     juce::Rectangle<float> keyBounds (int note) const
     {
-        const float white = (float) getWidth() / (float) (whiteKeysBelow (TANDEM_KEYBOARD_HIGH_NOTE) + 1);
+        const float white = (float) getWidth() / (float) (whiteKeysBelow (high()) + 1);
         const float x = (float) whiteKeysBelow (note) * white;
         if (isBlack (note))
             return { x - white * 0.32f - 1.0f, 0.0f, white * 0.64f, (float) getHeight() * 0.6f };
@@ -352,7 +469,7 @@ private:
     int noteAt (juce::Point<float> position) const
     {
         for (const bool black : { true, false })
-            for (int note = TANDEM_KEYBOARD_LOW_NOTE; note <= TANDEM_KEYBOARD_HIGH_NOTE; ++note)
+            for (int note = low; note <= high(); ++note)
                 if (isBlack (note) == black && keyBounds (note).contains (position))
                     return note;
         return -1;
@@ -386,6 +503,7 @@ private:
 
     juce::MidiKeyboardState& state;
     std::map<int, int> touches;
+    int low = TANDEM_KEYBOARD_LOW_NOTE;
 };
 } // namespace
 
@@ -393,7 +511,7 @@ private:
 class TandemPanel final : public juce::Component, private juce::Timer
 {
 public:
-    TandemPanel (TandemProcessor& p, bool withKeyboard) : processor (p)
+    explicit TandemPanel (TandemProcessor& p) : processor (p), keyboard (p.keyboardState)
     {
         setLookAndFeel (&look);
 
@@ -405,6 +523,8 @@ public:
             auto& level = addKnob (base + (TANDEM_VCO1_LEVEL - TANDEM_VCO1_FREQ), "LEVEL", 78);
             auto& divide = addKnob (base + (TANDEM_VCO1_PWM_DIVIDE - TANDEM_VCO1_FREQ),
                                     juce::String::fromUTF8 ("PWM \xc3\xb7"), 78);
+            for (auto* knob : { &frequency, &level, &divide })
+                pages[oscillators].add (knob);
             frequency.place (141, centre - 66, 118);
             level.place (431, centre - 55, 90);
             divide.place (529, centre - 55, 90);
@@ -413,7 +533,11 @@ public:
                 [&divide] (int wave) { divide.setDimmed (wave != TANDEM_WAVE_PWM); }));
             waves->setBounds (208, centre - 31, 172, 62);
             addAndMakeVisible (waves);
+            pages[oscillators].add (waves);
         }
+
+        createEffects();
+        createSequencer();
 
         addKnob (TANDEM_CUTOFF, "CUTOFF", 128).place (709, 135, 180);
         addKnob (TANDEM_RESONANCE, "RESONANCE", 78).place (656, 310, 104);
@@ -422,27 +546,41 @@ public:
         addKnob (TANDEM_VCF_DECAY, "DECAY", 80).place (985, 147, 96);
         addKnob (TANDEM_VCA_ATTACK, "ATTACK", 80).place (889, 297, 96);
         addKnob (TANDEM_VCA_DECAY, "DECAY", 80).place (985, 297, 96);
-        addKnob (TANDEM_VOLUME, "VOLUME", 90).place (1107, 135, 100);
+        addKnob (TANDEM_VOLUME, "VOLUME", 80).place (1107, 130, 100);
 
         triggerButton.setTriggeredOnMouseDown (true);
         triggerButton.onClick = [this] { processor.trigger(); };
         holdButton.setClickingTogglesState (true);
         holdButton.setToggleState (p.isHeld(), juce::dontSendNotification);
         holdButton.onClick = [this] { processor.setHold (holdButton.getToggleState()); };
-        triggerButton.setBounds (1055, 286, 104, 53);
-        holdButton.setBounds (1055, 355, 104, 53);
-        addAndMakeVisible (triggerButton);
-        addAndMakeVisible (holdButton);
+        playButton.onClick = [this] { processor.setPlaying (! processor.isPlaying()); refresh(); };
+        sequencerButton.onClick = [this] { show (sequencer); };
+        effectsButton.onClick = [this] { show (effects); };
+        playButton.setBounds (1055, 259, 104, 50);
+        triggerButton.setBounds (1055, 314, 104, 50);
+        holdButton.setBounds (1055, 369, 104, 50);
+        sequencerButton.setBounds (826, 21, 104, 47);
+        effectsButton.setBounds (942, 21, 104, 47);
+        for (auto* button : { &playButton, &triggerButton, &holdButton, &sequencerButton, &effectsButton })
+            addAndMakeVisible (button);
 
-        if (withKeyboard)
-        {
-            keyboard = std::make_unique<Keyboard> (p.keyboardState);
-            keyboard->setBounds (woodWidth, panelHeight + 13, panelWidth - 2 * woodWidth, keyboardHeight - 13);
-            addAndMakeVisible (*keyboard);
-        }
+        octaveUp.setTitle ("Octave up");
+        octaveDown.setTitle ("Octave down");
+        octaveUp.onClick = [this] { processor.setOctave (processor.getOctave() + 1); refresh(); };
+        octaveDown.onClick = [this] { processor.setOctave (processor.getOctave() - 1); refresh(); };
+        octaveUp.setBounds (32, panelHeight + 44, 48, 46);
+        octaveDown.setBounds (32, panelHeight + 126, 48, 46);
+        addAndMakeVisible (octaveUp);
+        addAndMakeVisible (octaveDown);
 
-        setSize (panelWidth, panelHeight + (withKeyboard ? keyboardHeight : 0));
+        keyboard.setBounds (woodWidth + octaveWidth, panelHeight + 13,
+                            panelWidth - 2 * woodWidth - octaveWidth, keyboardHeight - 13);
+        addAndMakeVisible (keyboard);
+
+        setSize (panelWidth, panelHeight + keyboardHeight);
         lastNoteCounter = p.getNoteCounter();
+        applyPage();
+        refresh();
         startTimerHz (30);
     }
 
@@ -473,7 +611,10 @@ public:
         g.setColour (cream);
         g.fillRect (46, 85, 1108, 2);
 
-        paintSection (g, { 35, 111, 550, 320 }, "OSCILLATORS");
+        const juce::String titles[] = { "OSCILLATORS", juce::String::fromUTF8 ("TAPE DELAY \xc2\xb7 REVERB"),
+                                        juce::String::fromUTF8 ("SEQUENCER \xc2\xb7 ROOT ")
+                                            + juce::MidiMessage::getMidiNoteName (shownRoot, true, true, 4) };
+        paintSection (g, { 35, 111, 550, 320 }, titles[page]);
         paintSection (g, { 593, 111, 232, 320 }, "FILTER");
         paintSection (g, { 833, 111, 208, 320 }, "ENVELOPES");
         paintSection (g, { 1049, 111, 116, 320 }, "OUTPUT");
@@ -481,25 +622,163 @@ public:
         drawText (g, "FILTER", wide (11.0f), cream, { 833, 128, 208, 18 });
         drawText (g, "AMP", wide (11.0f), cream, { 833, 278, 208, 18 });
 
-        for (int v = 0; v < 2; ++v)
+        if (page == oscillators)
         {
-            const juce::Point<float> centre (64.0f, v == 0 ? 191.0f : 351.0f);
-            juce::Graphics::ScopedSaveState saved (g);
-            g.addTransform (juce::AffineTransform::rotation (-juce::MathConstants<float>::halfPi, centre.x, centre.y));
-            drawText (g, "VCO " + juce::String (v + 1), wide (13.0f), cream,
-                      juce::Rectangle<float> (100, 20).withCentre (centre));
+            paintRowName (g, "VCO 1", 191.0f);
+            paintRowName (g, "VCO 2", 351.0f);
+        }
+        else if (page == effects)
+        {
+            paintRowName (g, "DELAY", 183.0f);
+            paintRowName (g, "REVERB", 363.0f);
         }
 
-        if (keyboard != nullptr)
-        {
-            g.setColour (juce::Colour (0xff0b0b0b));
-            g.fillRect (woodWidth, panelHeight, panelWidth - 2 * woodWidth, 13);
-            g.setColour (orange);
-            g.fillRect (woodWidth, panelHeight, panelWidth - 2 * woodWidth, 3);
-        }
+        g.setColour (juce::Colour (0xff0b0b0b));
+        g.fillRect (woodWidth, panelHeight, panelWidth - 2 * woodWidth, keyboardHeight);
+        g.setColour (orange);
+        g.fillRect (woodWidth, panelHeight, panelWidth - 2 * woodWidth, 3);
+
+        const int shift = processor.getOctave();
+        drawText (g, "OCT " + juce::String (shift > 0 ? "+" : "") + juce::String (shift), condensed (13.0f), cream,
+                  { 28, (float) panelHeight + 98, 56, 20 });
     }
 
 private:
+    enum Page { oscillators, effects, sequencer };
+
+    void createEffects()
+    {
+        const auto column = [] (int i) { return 128 + 102 * i; };
+        const auto add = [this] (int index, const char* label, int x, int top) -> Knob&
+        {
+            auto& knob = addKnob (index, label, 70);
+            knob.place (x, top, 96);
+            pages[effects].add (&knob);
+            return knob;
+        };
+
+        add (tandemFxBase + TANDEM_FX_DELAY_SYNC, "SYNC", column (0), 132);
+        delayTime = &add (tandemFxBase + TANDEM_FX_DELAY_TIME, "TIME", column (1), 132);
+        add (tandemFxBase + TANDEM_FX_DELAY_REPEATS, "REPEATS", column (2), 132);
+        add (tandemFxBase + TANDEM_FX_DELAY_WOW, "WOW", column (3), 132);
+        add (tandemFxBase + TANDEM_FX_DELAY_MIX, "MIX", column (4), 132);
+        add (tandemFxBase + TANDEM_FX_REVERB_DECAY, "DECAY", column (0), 312);
+        add (tandemFxBase + TANDEM_FX_REVERB_TONE, "TONE", column (1), 312);
+        add (tandemFxBase + TANDEM_FX_REVERB_PREDELAY, "PRE", column (2), 312);
+        add (tandemFxBase + TANDEM_FX_REVERB_MOD, "MOD", column (3), 312);
+        add (tandemFxBase + TANDEM_FX_REVERB_MIX, "MIX", column (4), 312);
+
+        const char* names[] = { "ROOM", "HALL", "PLATE" };
+        for (int i = 0; i < 3; ++i)
+        {
+            auto* button = typeButtons.add (new LampButton (names[i]));
+            button->onClick = [this, i] { reverbType.setValueAsCompleteGesture ((float) i); };
+            button->setBounds (column (i) - 48, 251, 96, 45);
+            addAndMakeVisible (button);
+            pages[effects].add (button);
+        }
+
+        freezeButton.onClick = [this] { reverbFreeze.setValueAsCompleteGesture (freezeButton.getToggleState() ? 0.0f : 1.0f); };
+        freezeButton.setBounds (column (4) - 48, 251, 96, 45);
+        addAndMakeVisible (freezeButton);
+        pages[effects].add (&freezeButton);
+
+        reverbType.sendInitialUpdate();
+        reverbFreeze.sendInitialUpdate();
+    }
+
+    void createSequencer()
+    {
+        const char* labels[] = { "TEMPO", "STEP", "LENGTH" };
+        for (int i = 0; i < TANDEM_SEQ_PARAM_COUNT; ++i)
+        {
+            auto& knob = addKnob (tandemSeqBase + i, labels[i], 62);
+            knob.place (86, 130 + 99 * i, 80);
+            pages[sequencer].add (&knob);
+            if (i == TANDEM_SEQ_TEMPO)
+                tempo = &knob;
+        }
+
+        for (int i = 0; i < TANDEM_SEQ_STEPS; ++i)
+        {
+            auto* cell = steps.add (new StepCell (processor, i));
+            cell->setBounds (136 + 55 * (i % 8), 134 + 146 * (i / 8), 50, 136);
+            addAndMakeVisible (cell);
+            pages[sequencer].add (cell);
+        }
+    }
+
+    // The page buttons switch back to the oscillators when pressed again.
+    void show (Page wanted)
+    {
+        page = page == wanted ? oscillators : wanted;
+        applyPage();
+        refresh();
+        repaint();
+    }
+
+    void applyPage()
+    {
+        for (int i = 0; i < 3; ++i)
+            for (auto* component : pages[i])
+                component->setVisible (i == page);
+    }
+
+    // Follows the processor: the sequencer's position, lamps and labels.
+    void refresh()
+    {
+        const bool playing = processor.isPlaying();
+        playButton.setButtonText (playing ? "STOP" : "PLAY");
+        playButton.setToggleState (playing, juce::dontSendNotification);
+        sequencerButton.setToggleState (page == sequencer, juce::dontSendNotification);
+        effectsButton.setToggleState (value (tandemFxBase + TANDEM_FX_DELAY_MIX) > 0.0f
+                                          || value (tandemFxBase + TANDEM_FX_REVERB_MIX) > 0.0f,
+                                      juce::dontSendNotification);
+
+        // A synced delay takes its time from the sequencer's tempo.
+        const bool synced = value (tandemFxBase + TANDEM_FX_DELAY_SYNC) >= 0.5f;
+        delayTime->setDimmed (synced);
+        delayTime->setReadout (synced ? "synced" : "");
+
+        // In a plugin with a host tempo, the knob only shows it.
+        const double host = processor.getHostTempo();
+        tempo->setEnabled (host <= 0.0);
+        tempo->setDimmed (host > 0.0);
+        tempo->setReadout (host > 0.0 ? juce::String (std::round (host * 10.0) / 10.0) + " BPM" : juce::String());
+
+        const int position = playing ? processor.getSequencerPosition() : -1;
+        const int length = juce::roundToInt (value (tandemSeqBase + TANDEM_SEQ_LENGTH));
+        for (int i = 0; i < steps.size(); ++i)
+            steps[i]->refresh (i == position, i >= length);
+
+        if (shownRoot != processor.getRoot())
+        {
+            shownRoot = processor.getRoot();
+            repaint (35, 100, 550, 22);
+        }
+
+        if (shownOctave != processor.getOctave())
+        {
+            shownOctave = processor.getOctave();
+            keyboard.setOctave (shownOctave);
+            repaint (28, panelHeight + 98, 56, 20);
+        }
+    }
+
+    float value (int index) const
+    {
+        const auto& parameter = processor.parameter (index);
+        return parameter.convertFrom0to1 (parameter.getValue());
+    }
+
+    static void paintRowName (juce::Graphics& g, const juce::String& name, float centreY)
+    {
+        const juce::Point<float> centre (58.0f, centreY);
+        juce::Graphics::ScopedSaveState saved (g);
+        g.addTransform (juce::AffineTransform::rotation (-juce::MathConstants<float>::halfPi, centre.x, centre.y));
+        drawText (g, name, wide (13.0f), cream, juce::Rectangle<float> (100, 20).withCentre (centre));
+    }
+
     Knob& addKnob (int index, const juce::String& label, int size, bool signs = false)
     {
         auto* knob = knobs.add (new Knob (processor, index, label, size, signs));
@@ -549,23 +828,40 @@ private:
         }
         if ((previous > 0) != (midiLamp > 0))
             repaint (1085, 28, 24, 24);
+
+        refresh();
     }
 
     TandemProcessor& processor;
     KnobLookAndFeel look;
     juce::OwnedArray<Knob> knobs;
     juce::OwnedArray<WaveSwitch> switches;
-    LampButton triggerButton { "TRIGGER" }, holdButton { "HOLD" };
-    std::unique_ptr<Keyboard> keyboard;
-    int midiLamp = 0, lastNoteCounter = 0;
+    juce::OwnedArray<LampButton> typeButtons;
+    juce::OwnedArray<StepCell> steps;
+    juce::Array<juce::Component*> pages[3];
+    Knob* delayTime = nullptr;
+    Knob* tempo = nullptr;
+    LampButton playButton { "PLAY" }, triggerButton { "TRIGGER" }, holdButton { "HOLD" },
+               sequencerButton { "SEQ" }, effectsButton { "FX" }, freezeButton { "FREEZE" },
+               octaveUp { "+", false }, octaveDown { "-", false };
+    juce::ParameterAttachment reverbType { processor.parameter (tandemFxBase + TANDEM_FX_REVERB_TYPE), [this] (float v)
+    {
+        for (int i = 0; i < typeButtons.size(); ++i)
+            typeButtons[i]->setToggleState (i == juce::roundToInt (v), juce::dontSendNotification);
+    } };
+    juce::ParameterAttachment reverbFreeze { processor.parameter (tandemFxBase + TANDEM_FX_REVERB_FREEZE), [this] (float v)
+    {
+        freezeButton.setToggleState (v >= 0.5f, juce::dontSendNotification);
+    } };
+    Keyboard keyboard;
+    Page page = oscillators;
+    int midiLamp = 0, lastNoteCounter = 0, shownRoot = TANDEM_SEQ_DEFAULT_ROOT, shownOctave = 0;
 };
 
 //==============================================================================
 TandemEditor::TandemEditor (TandemProcessor& p) : AudioProcessorEditor (p)
 {
-    // Only the standalone app has the on-screen keyboard.
-    const bool standalone = p.wrapperType == juce::AudioProcessor::wrapperType_Standalone;
-    panel = std::make_unique<TandemPanel> (p, standalone);
+    panel = std::make_unique<TandemPanel> (p);
     addAndMakeVisible (*panel);
 
     const int width = panel->getWidth(), height = panel->getHeight();

@@ -8,6 +8,38 @@ static int failures;
 
 extern juce::AudioProcessor* JUCE_CALLTYPE createPluginFilter();
 
+// A host playing at a given tempo.
+struct Host final : juce::AudioPlayHead
+{
+    double bpm = 0.0;
+
+    juce::Optional<PositionInfo> getPosition() const override
+    {
+        PositionInfo info;
+        info.setBpm (bpm);
+        return info;
+    }
+};
+
+// Presses the button with this caption somewhere inside a component.
+static bool press (juce::Component& parent, const juce::String& caption)
+{
+    for (auto* child : parent.getChildren())
+    {
+        if (auto* button = dynamic_cast<juce::Button*> (child))
+            if (button->getButtonText() == caption && button->onClick != nullptr)
+            {
+                button->onClick();
+                return true;
+            }
+
+        if (press (*child, caption))
+            return true;
+    }
+
+    return false;
+}
+
 static float render (TandemProcessor& p, juce::MidiBuffer midi = {}, int blocks = 1)
 {
     juce::AudioBuffer<float> buffer (2, 512);
@@ -76,17 +108,104 @@ int main (int argc, char** argv)
     CHECK (juce::roundToInt (divide.convertFrom0to1 (divide.getValue())) == 7, "divide restored");
     CHECK (cutoff.getCurrentValueAsText() == "112.5 Hz", "readout " << cutoff.getCurrentValueAsText());
 
-    // Picture of the plugin window, which has no keyboard.
+    // Sequencer: the pattern plays by itself and a key moves its root.
+    cutoff.setValueNotifyingHost (cutoff.getDefaultValue());
+    render (p, {}, 500);
+    p.setPlaying (true);
+    CHECK (render (p, {}, 4) > 0.01f, "sequencer plays");
+    CHECK (p.getSequencerPosition() == 0, "first step");
+    p.keyboardState.noteOn (1, 55, 1.0f);
+    render (p, {}, 4);
+    CHECK (p.getRoot() == 55, "a key moves the root");
+    p.keyboardState.noteOff (1, 55, 0.0f);
+    p.setPlaying (false);
+    render (p, {}, 500);
+    CHECK (p.getSequencerPosition() == -1, "stopped");
+    CHECK (render (p) == 0.0f, "silent once stopped");
+
+    // A plugin takes the host's tempo, even one beyond its own knob. At 240 BPM
+    // an eighth is 6000 samples, so 30 blocks reach the third step.
+    {
+        Host host;
+        host.bpm = 240.0;
+        p.setPlayHead (&host);
+        p.setPlaying (true);
+        render (p, {}, 30);
+        CHECK (p.getHostTempo() == 240.0, "host tempo read");
+        CHECK (p.getSequencerPosition() == 2, "steps at the host's tempo");
+        p.setPlaying (false);
+        p.setPlayHead (nullptr);
+        render (p, {}, 500);
+
+        p.setPlaying (true);
+        render (p, {}, 30); // 110 BPM again: the second step
+        CHECK (p.getHostTempo() == 0.0 && p.getSequencerPosition() == 1, "own tempo without a host's");
+        p.setPlaying (false);
+        render (p, {}, 500);
+    }
+
+    // Effects: the reverb rings on after the note, and differs between channels.
+    auto& reverbMix = p.parameter (tandemFxBase + TANDEM_FX_REVERB_MIX);
+    reverbMix.setValueNotifyingHost (1.0f);
+    render (p, {}, 20);
+    p.trigger();
+    {
+        juce::AudioBuffer<float> buffer (2, 512);
+        juce::MidiBuffer none;
+        float difference = 0.0f;
+        for (int i = 0; i < 60; ++i)
+        {
+            p.processBlock (buffer, none);
+            for (int n = 0; n < 512; ++n)
+                difference = juce::jmax (difference, std::abs (buffer.getSample (0, n) - buffer.getSample (1, n)));
+        }
+        CHECK (difference > 0.001f, "stereo reverb");
+    }
+    {
+        juce::AudioBuffer<float> mono (1, 512);
+        juce::MidiBuffer none;
+        p.processBlock (mono, none);
+        CHECK (mono.getMagnitude (0, 0, 512) > 0.0f, "mono output");
+    }
+    reverbMix.setValueNotifyingHost (0.0f);
+
+    // Pattern, octave and effect settings are saved. Freeze is not restored.
+    auto& freeze = p.parameter (tandemFxBase + TANDEM_FX_REVERB_FREEZE);
+    p.setStep (3, { -7, true });
+    p.setOctave (1);
+    freeze.setValueNotifyingHost (1.0f);
+    reverbMix.setValueNotifyingHost (0.5f);
+    juce::MemoryBlock pattern;
+    p.getStateInformation (pattern);
+    p.setStep (3, { 0, false });
+    p.setOctave (-2);
+    reverbMix.setValueNotifyingHost (0.0f);
+    p.setStateInformation (pattern.getData(), (int) pattern.getSize());
+    CHECK (p.getStep (3).offset == -7 && p.getStep (3).on, "step restored");
+    CHECK (p.getOctave() == 1, "octave restored");
+    CHECK (std::abs (reverbMix.getValue() - 0.5f) < 0.001f, "reverb mix restored");
+    CHECK (freeze.getValue() == 0.0f, "freeze starts off");
+
+    // Pictures of the plugin window's three pages.
     if (argc > 1)
     {
-        p.setStateInformation (saved.getData(), (int) saved.getSize());
+        p.setOctave (0);
         std::unique_ptr<juce::AudioProcessorEditor> editor (p.createEditor());
-        editor->setSize (1200, 460);
+        editor->setSize (1200, 680);
         const juce::File file = juce::File::getCurrentWorkingDirectory().getChildFile (argv[1]);
         file.deleteFile();
         juce::FileOutputStream stream (file);
         juce::PNGImageFormat().writeImageToStream (editor->createComponentSnapshot (editor->getLocalBounds()), stream);
-        CHECK (editor->getHeight() == 460, "plugin window has no keyboard");
+        CHECK (editor->getHeight() == 680, "plugin window has the keyboard");
+
+        for (const auto* caption : { "FX", "SEQ" })
+        {
+            CHECK (press (*editor, caption), "button " << caption);
+            const auto page = file.getSiblingFile (file.getFileNameWithoutExtension() + "-" + caption + ".png");
+            page.deleteFile();
+            juce::FileOutputStream pageStream (page);
+            juce::PNGImageFormat().writeImageToStream (editor->createComponentSnapshot (editor->getLocalBounds()), pageStream);
+        }
     }
 
     std::cout << (failures == 0 ? "all processor tests passed" : "processor tests failed") << std::endl;

@@ -19,7 +19,7 @@ else()
     target_link_libraries(tandem_core PUBLIC m)
 endif()
 
-# Effects and sequencer for the Android app. The desktop builds do not link this.
+# Effects and sequencer, apart from the synth itself.
 add_library(tandem_fx STATIC src/fx.c src/seq.c)
 target_include_directories(tandem_fx PUBLIC include)
 set_target_properties(tandem_fx PROPERTIES
