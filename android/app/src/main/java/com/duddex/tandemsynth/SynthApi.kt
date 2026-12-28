@@ -59,6 +59,11 @@ interface SynthApi {
     /** The note the step offsets count from; keys move it while playing. */
     fun seqRoot(): Int
 
+    /** The parameter a MIDI controller number sets, or -1. */
+    fun ccParam(controller: Int): Int
+    /** The value a controller's 7-bit setting stands for. */
+    fun ccValue(param: Int, setting: Int): Float
+
     fun paramId(param: Int): String
     fun paramName(param: Int): String
     fun paramDefault(param: Int): Float

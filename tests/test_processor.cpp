@@ -136,6 +136,37 @@ int main (int argc, char** argv)
     CHECK (juce::roundToInt (divide.convertFrom0to1 (divide.getValue())) == 7, "divide restored");
     CHECK (cutoff.getCurrentValueAsText() == "112.5 Hz", "readout " << cutoff.getCurrentValueAsText());
 
+    // MIDI controllers set the knobs.
+    {
+        const auto send = [&p] (int controller, int value)
+        {
+            juce::MidiBuffer midi;
+            midi.addEvent (juce::MidiMessage::controllerEvent (3, controller, value), 100);
+            render (p, midi);
+        };
+        const auto value = [&p] (int index)
+        {
+            auto& knob = p.parameter (index);
+            return knob.convertFrom0to1 (knob.getValue());
+        };
+        send (74, 127);
+        CHECK (value (TANDEM_CUTOFF) > 19900.0f, "CC 74 opens the filter");
+        send (29, 0);
+        CHECK (std::abs (value (TANDEM_VCA_DECAY) - 0.005f) < 0.0001f, "CC 29 sets the amp decay");
+        send (22, 64);
+        CHECK (std::abs (value (TANDEM_EG_AMOUNT)) < 0.001f, "CC 22 at 64 is no effect");
+        send (7, 0);
+        p.trigger();
+        render (p, {}, 40);
+        CHECK (render (p) == 0.0f, "CC 7 turns the volume down");
+        const auto before = p.parameter (TANDEM_VCO1_FREQ).getValue();
+        send (1, 100);
+        CHECK (p.parameter (TANDEM_VCO1_FREQ).getValue() == before, "other controllers do nothing");
+        for (const int index : { TANDEM_CUTOFF, TANDEM_VCA_DECAY, TANDEM_EG_AMOUNT, TANDEM_VOLUME })
+            p.parameter (index).setValueNotifyingHost (p.parameter (index).getDefaultValue());
+        render (p, {}, 500);
+    }
+
     // Sequencer: the pattern plays by itself and a key moves its root.
     cutoff.setValueNotifyingHost (cutoff.getDefaultValue());
     render (p, {}, 500);

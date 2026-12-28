@@ -103,6 +103,12 @@ class SynthState(val synth: SynthApi, private val preferences: SharedPreferences
         synth.setParam(param, value)
     }
 
+    /** A MIDI control change sets its knob, if it has one. */
+    fun control(controller: Int, setting: Int) {
+        val param = synth.ccParam(controller)
+        if (param >= 0) set(param, synth.ccValue(param, setting))
+    }
+
     fun toggleHold() {
         hold = !hold
         synth.setHold(hold)

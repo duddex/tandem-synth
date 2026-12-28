@@ -76,6 +76,31 @@ float tandem_param_from_normalised(int param, float normalised)
     return clampf(value, info->min_value, info->max_value);
 }
 
+int tandem_cc_param(int controller)
+{
+    switch (controller) {
+    case 7:  return TANDEM_VOLUME;
+    case 22: return TANDEM_EG_AMOUNT;
+    case 23: return TANDEM_VCF_ATTACK;
+    case 24: return TANDEM_VCF_DECAY;
+    case 28: return TANDEM_VCA_ATTACK;
+    case 29: return TANDEM_VCA_DECAY;
+    case 71: return TANDEM_RESONANCE;
+    case 74: return TANDEM_CUTOFF;
+    default: return -1;
+    }
+}
+
+float tandem_cc_value(int param, int setting)
+{
+    if (setting < 0) setting = 0;
+    if (setting > 127) setting = 127;
+    /* 127 has no middle step, so the two halves differ by one. */
+    if (param == TANDEM_EG_AMOUNT)
+        return (float)(setting - 64) / (setting < 64 ? 64.0f : 63.0f);
+    return tandem_param_from_normalised(param, (float)setting / 127.0f);
+}
+
 void tandem_param_format(int param, float value, char *text, size_t size)
 {
     static const char *const waves[] = { "Saw", "Pulse", "PWM" };

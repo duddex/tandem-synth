@@ -74,6 +74,7 @@ private:
     double readHostTempo() const;
     void render (float* left, float* right, int frames);
     void updateGate();
+    void control (int param, float value);
     void resetSteps();
 
     juce::AudioProcessorValueTreeState state;

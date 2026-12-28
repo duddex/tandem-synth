@@ -101,6 +101,22 @@ short and play a steady pulse. With notes every 250 ms, the volume follows every
 one but the filter only every third. In the Android app, the sequencer at
 110 BPM in 1/8 steps with all steps on does the same.
 
+### MIDI control changes
+
+| Control | CC |
+|---|---|
+| Filter attack | 23 |
+| Filter decay | 24 |
+| Amp attack | 28 |
+| Amp decay | 29 |
+| Cutoff | 74 |
+| Resonance | 71 |
+| Filter envelope amount (**EG AMT**) | 22: 0 is -100 %, 64 no effect, 127 +100 % |
+| Volume | 7 |
+
+The apps and plugins respond to these on any channel. A value follows the same
+curve as the knob and moves it, and turning the knob takes over again.
+
 ### Pulse width modulation
 
 Each oscillator offers saw, pulse (a square wave) and PWM. In the PWM setting, a

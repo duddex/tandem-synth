@@ -357,8 +357,29 @@ static void test_params(void)
     CHECK(strcmp(text, "4 ms") == 0, "%s", text);
 }
 
+static void test_cc(void)
+{
+    const int cc[] = { 7, 22, 23, 24, 28, 29, 71, 74 };
+    const int param[] = { TANDEM_VOLUME, TANDEM_EG_AMOUNT, TANDEM_VCF_ATTACK, TANDEM_VCF_DECAY,
+                          TANDEM_VCA_ATTACK, TANDEM_VCA_DECAY, TANDEM_RESONANCE, TANDEM_CUTOFF };
+    int i, mapped = 0;
+    for (i = 0; i < 8; ++i) {
+        const tandem_param_info *info = tandem_get_param_info(param[i]);
+        CHECK(tandem_cc_param(cc[i]) == param[i], "CC %d", cc[i]);
+        CHECK(fabsf(tandem_cc_value(param[i], 0) - info->min_value) < 1e-4f, "CC %d at 0", cc[i]);
+        CHECK(fabsf(tandem_cc_value(param[i], 127) - info->max_value) < info->max_value * 1e-4f, "CC %d at 127", cc[i]);
+    }
+    for (i = -1; i < 129; ++i)
+        if (tandem_cc_param(i) >= 0) ++mapped;
+    CHECK(mapped == 8, "%d controllers mapped", mapped);
+    CHECK(tandem_cc_value(TANDEM_EG_AMOUNT, 64) == 0.0f, "no envelope effect at 64");
+    CHECK(tandem_cc_value(TANDEM_CUTOFF, 64) == tandem_param_from_normalised(TANDEM_CUTOFF, 64.0f / 127.0f),
+          "cutoff follows the knob curve");
+}
+
 int main(void)
 {
+    test_cc();
     test_params();
     test_envelope();
     test_gate();

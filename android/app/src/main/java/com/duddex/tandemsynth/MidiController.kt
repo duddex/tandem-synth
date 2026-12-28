@@ -31,6 +31,7 @@ data class MidiKey(val device: Int, val port: Int, val channel: Int, val note: I
 class MidiController(
     private val context: Context,
     private val onKey: (MidiKey, Boolean) -> Unit,
+    private val onControl: (device: Int, controller: Int, value: Int) -> Unit,
     /** A device went away, with whatever it still held. */
     private val onGone: (device: Int) -> Unit,
 ) {
@@ -78,7 +79,10 @@ class MidiController(
             }
             val ports = (0 until info.outputPortCount).mapNotNull { index ->
                 device.openOutputPort(index)?.also { port ->
-                    val parser = MidiParser { channel, note, down -> onKey(MidiKey(info.id, index, channel, note), down) }
+                    val parser = MidiParser(
+                        onControl = { controller, value -> onControl(info.id, controller, value) },
+                        onKey = { channel, note, down -> onKey(MidiKey(info.id, index, channel, note), down) },
+                    )
                     port.connect(object : MidiReceiver() {
                         override fun onSend(msg: ByteArray, offset: Int, count: Int, timestamp: Long) =
                             parser.parse(msg, offset, count)

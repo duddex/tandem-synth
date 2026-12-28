@@ -53,6 +53,8 @@ private class FakeSynth : SynthApi {
     override fun setStep(step: Int, offset: Int, on: Boolean) { steps[step] = Step(offset, on) }
     override fun seqPosition() = position
     override fun seqRoot() = 48
+    override fun ccParam(controller: Int) = if (controller == 74) Param.CUTOFF else -1
+    override fun ccValue(param: Int, setting: Int) = setting / 127f
     override fun paramId(param: Int) = "p$param"
     override fun paramName(param: Int) = "param $param"
     override fun paramDefault(param: Int) = if (param == Param.VCO1_PWM_DIVIDE || param == Param.VCO2_PWM_DIVIDE) 2f else 0f
@@ -106,6 +108,19 @@ class TandemScreenTest {
         compose.runOnIdle { assertTrue(synth.gateOpen) }
         node("Trigger").performTouchInput { up() }
         compose.runOnIdle { assertTrue(!synth.gateOpen) }
+    }
+
+    @Test
+    fun controlChangeSetsItsKnob() {
+        compose.runOnIdle {
+            state.control(74, 127)
+            state.control(1, 127)
+        }
+        compose.runOnIdle {
+            assertEquals(1f, state.value(Param.CUTOFF))
+            assertEquals(1f, synth.values[Param.CUTOFF])
+            assertEquals(0f, synth.values[Param.RESONANCE])
+        }
     }
 
     @Test

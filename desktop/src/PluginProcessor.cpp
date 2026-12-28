@@ -218,14 +218,20 @@ void TandemProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
 
         const bool allOff = message.isAllNotesOff() || message.isAllSoundOff();
 
-        if (! message.isNoteOnOrOff() && ! allOff)
+        const int param = message.isController() ? tandem_cc_param (message.getControllerNumber()) : -1;
+
+        if (! message.isNoteOnOrOff() && ! allOff && param < 0)
             continue;
 
         const int start = juce::jlimit (done, numSamples, event.samplePosition);
         render (left + done, right != nullptr ? right + done : nullptr, start - done);
         done = start;
 
-        if (allOff)
+        if (param >= 0)
+        {
+            control (param, tandem_cc_value (param, message.getControllerValue()));
+        }
+        else if (allOff)
         {
             keysDown.reset();
         }
@@ -249,6 +255,14 @@ void TandemProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
     position = tandem_seq_position (seq.get());
     root = tandem_seq_get_root (seq.get());
     midi.clear();
+}
+
+// A control change takes the knob's place. The host and the editor follow.
+void TandemProcessor::control (int param, float value)
+{
+    auto& target = parameter (param);
+    target.setValueNotifyingHost (target.convertTo0to1 (value));
+    tandem_set_param (synth.get(), param, value);
 }
 
 // Keys and TRIGGER sustain the envelopes, except while the sequencer runs, when

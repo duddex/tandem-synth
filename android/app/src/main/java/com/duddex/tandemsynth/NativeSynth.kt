@@ -21,6 +21,8 @@ object NativeSynth : SynthApi {
     external override fun setStep(step: Int, offset: Int, on: Boolean)
     external override fun seqPosition(): Int
     external override fun seqRoot(): Int
+    external override fun ccParam(controller: Int): Int
+    external override fun ccValue(param: Int, setting: Int): Float
     external override fun paramId(param: Int): String
     external override fun paramName(param: Int): String
     external override fun paramDefault(param: Int): Float

@@ -34,6 +34,15 @@ class MidiParserTest {
     }
 
     @Test
+    fun controlChangesWithRunningStatus() {
+        val controls = mutableListOf<Pair<Int, Int>>()
+        val parser = MidiParser(onControl = { c, v -> controls.add(c to v) }, onKey = { _, _, _ -> })
+        val data = intArrayOf(0xb2, 74, 100, 0xf8, 71, 0, 0x90, 60, 1).map { it.toByte() }.toByteArray()
+        parser.parse(data, 0, data.size)
+        assertEquals(listOf(74 to 100, 71 to 0), controls)
+    }
+
+    @Test
     fun realTimeBytesInsideAMessage() {
         send(0x90, 0xf8, 50, 0xfe, 80)
         assertEquals(listOf(50), notes)

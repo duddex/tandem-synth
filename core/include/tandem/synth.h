@@ -67,6 +67,12 @@ float tandem_param_from_normalised(int param, float normalised);
 /* Writes the panel readout for a value, such as "1.20 kHz". */
 void tandem_param_format(int param, float value, char *text, size_t size);
 
+/* MIDI control changes. The parameter a controller number sets, or -1, and the
+ * value its 7-bit setting stands for: the knob's curve, with 64 as the centre
+ * of the filter envelope amount. */
+int tandem_cc_param(int controller);
+float tandem_cc_value(int param, int setting);
+
 typedef struct tandem_synth tandem_synth;
 
 /* oversampling: 1, 2 or 4, or 0 to choose from the sample rate. */

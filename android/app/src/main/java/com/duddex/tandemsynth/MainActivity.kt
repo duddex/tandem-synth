@@ -42,9 +42,8 @@ class MainActivity : ComponentActivity() {
         state = SynthState(NativeSynth, getPreferences(MODE_PRIVATE))
         NativeSynth.setBufferBursts(state.bufferBursts)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
-            midi = MidiController(this, onKey = ::midiKey, onGone = { device ->
-                state.gate.releaseIf { it is MidiKey && it.device == device }
-            }).also { it.start() }
+            midi = MidiController(this, onKey = ::midiKey, onControl = ::midiControl, onGone = ::releaseDevice)
+                .also { it.start() }
         }
 
         setContent {
@@ -72,6 +71,15 @@ class MainActivity : ComponentActivity() {
             handler.postDelayed(lampOff, 130)
         }
     }
+
+    /** Called straight from the MIDI thread; the knobs move on the UI thread. */
+    private fun midiControl(device: Int, controller: Int, value: Int) {
+        // All sound off and all notes off.
+        if (controller == 120 || controller == 123) releaseDevice(device)
+        handler.post { state.control(controller, value) }
+    }
+
+    private fun releaseDevice(device: Int) = state.gate.releaseIf { it is MidiKey && it.device == device }
 
     @RequiresApi(Build.VERSION_CODES.M)
     private fun scanBluetooth() {
