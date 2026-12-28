@@ -357,6 +357,30 @@ static void test_params(void)
     CHECK(strcmp(text, "4 ms") == 0, "%s", text);
 }
 
+/* The amp decay against levels read off a recording of the hardware at its
+ * longest decay. */
+static void test_amp_decay(void)
+{
+    const double at[] = { 1.5, 3.0, 4.5, 6.0, 7.5, 9.0 };
+    const double db[] = { -5.1, -10.4, -16.4, -24.5, -37.0, -58.9 };
+    td_env e;
+    int i, n = 0, k = 0;
+    td_env_reset(&e);
+    td_env_set_times(&e, 0.001, 10.0, 1000.0);
+    td_env_trigger(&e);
+    while (e.stage != TD_ENV_DECAY) td_env_next_amp(&e);
+    while (e.stage == TD_ENV_DECAY && n < 20000) {
+        const double level = td_env_next_amp(&e);
+        ++n;
+        if (k < 6 && n == (int)(at[k] * 1000.0 + 0.5)) {
+            CHECK(fabs(20.0 * log10(level) - db[k]) < 0.5, "%.1f dB at %.1f s", 20.0 * log10(level), at[k]);
+            ++k;
+        }
+    }
+    CHECK(k == 6, "%d points", k);
+    CHECK(abs(n - 10000) <= 2, "silent after %d", n);
+}
+
 /* The time knobs: fine at the short end without crowding the long one. */
 static void test_time_curve(void)
 {
@@ -408,6 +432,7 @@ int main(void)
     test_cc();
     test_params();
     test_envelope();
+    test_amp_decay();
     test_gate();
     test_pitch();
     test_waves();

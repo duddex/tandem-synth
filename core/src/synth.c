@@ -204,7 +204,7 @@ void tandem_process(tandem_synth *s, float *out, int frames)
 
         for (i = 0; i < os; ++i) {
             const double vcf = td_env_next(&s->vcf_env);
-            const double vca = td_env_next(&s->vca_env);
+            const double vca = td_env_next_amp(&s->vca_env);
             const double o1 = td_osc_next(&s->osc[0], dt1, wave1, divide1);
             const double o2 = td_osc_next(&s->osc[1], dt2, wave2, divide2);
             const double mix = MIXER_GAIN * (o1 * s->smooth[S_LEVEL1] + o2 * s->smooth[S_LEVEL2]);

@@ -80,6 +80,9 @@ There are two, one for the filter (VCF) and one for the volume (VCA). Each note
 triggers both, and each has only **attack** (1 ms to 10 s) and **decay** (5 ms to
 10 s).
 
+- **The volume decays like the hardware's.** The amp decay follows a curve
+  fitted to a recording: it stays loud longer than the filter's plain
+  exponential, then drops away. The decay time is the time until silence.
 - **Held keys sustain.** While a key (on screen or MIDI) or **TRIG** is down,
   both envelopes stay at full level. The decay starts when the last one is
   released. A key released during the attack lets the attack finish first.
