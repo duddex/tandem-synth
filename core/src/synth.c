@@ -13,12 +13,23 @@
 #define BASS_COMPENSATION 0.5
 #define DC_BLOCK_HZ 3.0
 #define NOISE_LEVEL 1.0e-5 /* starts self-oscillation, avoids denormals */
+/* Like analog oscillators, each one wanders slowly around its pitch: to a new
+ * random offset every few seconds, never further than this. */
+#define DRIFT_CENTS 3.0
+#define DRIFT_MIN_SECONDS 1.5
+#define DRIFT_MAX_SECONDS 4.0
 
 /* Values that glide to their target to avoid zipper noise. Frequencies are
  * held as log2(Hz). */
 enum {
     S_FREQ1, S_FREQ2, S_LEVEL1, S_LEVEL2, S_CUTOFF, S_RESONANCE, S_AMOUNT, S_VOLUME, S_COUNT
 };
+
+/* One oscillator's glide from one pitch offset to the next. */
+typedef struct drift {
+    double from, to; /* cents */
+    double phase, step; /* 0..1 through the glide */
+} drift;
 
 struct tandem_synth {
     double rate; /* output sample rate */
@@ -36,6 +47,8 @@ struct tandem_synth {
     td_decimator decimator[2];
     double dc_coef, dc_in, dc_out;
     unsigned int noise;
+    drift drift[2];
+    unsigned int drift_random;
 };
 
 static void update_param(tandem_synth *s, int param)
@@ -97,6 +110,33 @@ tandem_synth *tandem_create(double sample_rate, int oversampling)
     return s;
 }
 
+/* 0..1 */
+static double drift_random(tandem_synth *s)
+{
+    s->drift_random = s->drift_random * 1664525u + 1013904223u;
+    return (double)(s->drift_random >> 8) / 16777216.0;
+}
+
+static void drift_aim(tandem_synth *s, drift *d)
+{
+    const double seconds = DRIFT_MIN_SECONDS + (DRIFT_MAX_SECONDS - DRIFT_MIN_SECONDS) * drift_random(s);
+    d->from = d->to;
+    d->to = DRIFT_CENTS * (2.0 * drift_random(s) - 1.0);
+    d->phase = 0.0;
+    d->step = 1.0 / (seconds * s->rate);
+}
+
+/* The offset in octaves for the next output sample. */
+static double drift_next(tandem_synth *s, drift *d)
+{
+    double p;
+    d->phase += d->step;
+    if (d->phase >= 1.0)
+        drift_aim(s, d);
+    p = d->phase;
+    return (d->from + (d->to - d->from) * p * p * (3.0 - 2.0 * p)) / 1200.0;
+}
+
 void tandem_destroy(tandem_synth *synth)
 {
     free(synth);
@@ -111,6 +151,11 @@ void tandem_reset(tandem_synth *s)
         s->osc[i].phase = 0.0;
         s->osc[i].cycle = 0;
         td_decimator_reset(&s->decimator[i]);
+    }
+    s->drift_random = 0x2545f491u;
+    for (i = 0; i < 2; ++i) {
+        s->drift[i].to = DRIFT_CENTS * (2.0 * drift_random(s) - 1.0);
+        drift_aim(s, &s->drift[i]);
     }
     for (i = 0; i < 4; ++i)
         s->ladder.s[i] = 0.0;
@@ -197,8 +242,8 @@ void tandem_process(tandem_synth *s, float *out, int frames)
         for (i = 0; i < S_COUNT; ++i)
             s->smooth[i] += (s->target[i] - s->smooth[i]) * s->smooth_coef;
 
-        dt1 = pow(2.0, s->smooth[S_FREQ1]) * s->note_ratio / internal_rate;
-        dt2 = pow(2.0, s->smooth[S_FREQ2]) * s->note_ratio / internal_rate;
+        dt1 = pow(2.0, s->smooth[S_FREQ1] + drift_next(s, &s->drift[0])) * s->note_ratio / internal_rate;
+        dt2 = pow(2.0, s->smooth[S_FREQ2] + drift_next(s, &s->drift[1])) * s->note_ratio / internal_rate;
         if (dt1 > 0.45) dt1 = 0.45;
         if (dt2 > 0.45) dt2 = 0.45;
 

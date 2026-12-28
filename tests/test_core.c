@@ -101,6 +101,34 @@ static void test_pitch(void)
     tandem_destroy(s);
 }
 
+/* Both oscillators wander a little, each on its own. */
+static void test_drift(void)
+{
+    double cents[2][60], apart = 0.0;
+    int osc, i;
+    for (osc = 0; osc < 2; ++osc) {
+        tandem_synth *s = plain_synth();
+        double low = 100.0, high = -100.0;
+        tandem_set_param(s, TANDEM_VCO1_LEVEL, osc == 0 ? 0.3f : 0.0f);
+        tandem_set_param(s, TANDEM_VCO2_LEVEL, osc == 1 ? 0.3f : 0.0f);
+        tandem_reset(s);
+        tandem_set_hold(s, 1);
+        for (i = 0; i < 60; ++i) {
+            render(s, buf, N);
+            cents[osc][i] = 1200.0 * log2(measure_hz(buf, N, SR) / 261.6256);
+            if (cents[osc][i] < low) low = cents[osc][i];
+            if (cents[osc][i] > high) high = cents[osc][i];
+        }
+        CHECK(low > -3.2 && high < 3.2, "VCO %d drifts from %.2f to %.2f cents", osc + 1, low, high);
+        CHECK(high - low > 2.0, "VCO %d moves only %.2f cents", osc + 1, high - low);
+        tandem_destroy(s);
+    }
+    for (i = 0; i < 60; ++i)
+        apart += fabs(cents[0][i] - cents[1][i]) / 60.0;
+    printf("     oscillators apart by %.2f cents on average\n", apart);
+    CHECK(apart > 1.0 && apart < 3.0, "apart by %.2f cents", apart);
+}
+
 static void test_aliasing(void)
 {
     const double f0 = 2793.83;
@@ -435,6 +463,7 @@ int main(void)
     test_amp_decay();
     test_gate();
     test_pitch();
+    test_drift();
     test_waves();
     test_aliasing();
     test_filter();

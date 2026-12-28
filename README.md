@@ -74,6 +74,13 @@ keyboard (notes 36-72), which can be shifted by up to two octaves. On phones the
 Android keyboard has wider keys: two octaves from note 48, or one and a half on
 screens narrower than 700 dp. Plugins also take the host's MIDI.
 
+### Oscillator drift
+
+The two oscillators are never exactly in tune, as on analog hardware. Each one
+wanders slowly and on its own, up to 3 cents either side of its setting. With
+both knobs on the same pitch they drift about 0.3 Hz apart at middle C, which
+makes the sound fatter.
+
 ### Envelopes
 
 There are two, one for the filter (VCF) and one for the volume (VCA). Each note
