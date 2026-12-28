@@ -4,7 +4,7 @@ A monophonic two-oscillator synthesizer in the spirit of semi-modular twin-VCO
 instruments: two oscillators with a divided-sawtooth PWM, a four-pole ladder
 filter and two attack/decay envelopes.
 
-The envelopes are the unusual part. They have no sustain or release, and one
+The envelopes are the unusual part. They have only attack and decay, and one
 that is still in its attack ignores new triggers. With different attack times,
 the filter and the volume follow the same notes in different rhythms (see
 [Envelopes](#envelopes)).
@@ -77,10 +77,14 @@ screens narrower than 700 dp. Plugins also take the host's MIDI.
 ### Envelopes
 
 There are two, one for the filter (VCF) and one for the volume (VCA). Each note
-triggers both, and each has only **attack** and **decay**, from 1 ms to 10 s.
+triggers both, and each has only **attack** (1 ms to 10 s) and **decay** (5 ms to
+10 s).
 
-- **No sustain or release.** A note rises, then fades at once. Releasing the key
-  does nothing, so a long decay rings on after you let go.
+- **Held keys sustain.** While a key (on screen or MIDI) or **TRIG** is down,
+  both envelopes stay at full level. The decay starts when the last one is
+  released. A key released during the attack lets the attack finish first.
+- **Sequencer steps only trigger.** A step rises, then fades at once. While the
+  sequencer runs, held keys do not sustain.
 - **Triggers are ignored during the attack.** An envelope that is still rising
   finishes first. The note still changes pitch.
 - **Otherwise a trigger restarts the attack** from the current level, without a

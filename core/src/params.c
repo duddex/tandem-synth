@@ -12,7 +12,8 @@
 #define WAVE(id, name) { id, name, 0.0f, 2.0f, 0.0f, TANDEM_CURVE_STEPPED }
 #define LEVEL(id, name, def) { id, name, 0.0f, 1.0f, def, TANDEM_CURVE_LINEAR }
 #define DIVIDE(id, name) { id, name, 1.0f, 16.0f, 2.0f, TANDEM_CURVE_STEPPED }
-#define TIME(id, name, def) { id, name, 0.001f, 10.0f, def, TANDEM_CURVE_LOG }
+#define ATTACK(id, name, def) { id, name, 0.001f, 10.0f, def, TANDEM_CURVE_LOG }
+#define DECAY(id, name, def) { id, name, 0.005f, 10.0f, def, TANDEM_CURVE_LOG }
 
 static const tandem_param_info infos[TANDEM_PARAM_COUNT] = {
     FREQ("vco1_freq", "VCO 1 Frequency"),
@@ -26,10 +27,10 @@ static const tandem_param_info infos[TANDEM_PARAM_COUNT] = {
     { "cutoff", "Cutoff", 20.0f, 20000.0f, 1200.0f, TANDEM_CURVE_LOG },
     LEVEL("resonance", "Resonance", 0.3f),
     { "eg_amount", "Filter EG Amount", -1.0f, 1.0f, 0.4f, TANDEM_CURVE_LINEAR },
-    TIME("vcf_attack", "Filter Attack", 0.012f),
-    TIME("vcf_decay", "Filter Decay", 0.64f),
-    TIME("vca_attack", "Amp Attack", 0.004f),
-    TIME("vca_decay", "Amp Decay", 1.2f),
+    ATTACK("vcf_attack", "Filter Attack", 0.012f),
+    DECAY("vcf_decay", "Filter Decay", 0.64f),
+    ATTACK("vca_attack", "Amp Attack", 0.004f),
+    DECAY("vca_decay", "Amp Decay", 1.2f),
     LEVEL("volume", "Volume", 0.8f),
 };
 

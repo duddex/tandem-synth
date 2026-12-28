@@ -218,26 +218,32 @@ fun PushButton(
     textSize: Float = 14f,
     description: String = text,
     narrow: Boolean = false,
+    onRelease: () -> Unit = {},
     onPress: () -> Unit,
 ) {
     var down by remember { mutableStateOf(false) }
     val press by rememberUpdatedState(onPress)
+    val release by rememberUpdatedState(onRelease)
     Box(
         modifier
             .semantics {
                 contentDescription = description
                 role = Role.Button
-                onClick { press(); true }
+                onClick { press(); release(); true }
             }
             .pointerInput(Unit) {
                 awaitEachGesture {
                     awaitFirstDown().consume()
                     down = true
                     press()
-                    do {
-                        val event = awaitPointerEvent()
-                    } while (event.changes.any { it.pressed })
-                    down = false
+                    try {
+                        do {
+                            val event = awaitPointerEvent()
+                        } while (event.changes.any { it.pressed })
+                    } finally {
+                        down = false
+                        release()
+                    }
                 }
             },
         contentAlignment = Alignment.Center,

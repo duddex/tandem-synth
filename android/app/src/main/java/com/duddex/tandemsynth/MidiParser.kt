@@ -1,11 +1,11 @@
 package com.duddex.tandemsynth
 
 /**
- * Picks the note-on messages out of a MIDI byte stream. Handles running status,
- * messages split between packets, real-time bytes and system exclusive.
- * Velocity 0 means note off, which this synth ignores.
+ * Picks the notes out of a MIDI byte stream. Handles running status, messages
+ * split between packets, real-time bytes and system exclusive. A note-on with
+ * velocity 0 is a note off.
  */
-class MidiParser(private val onNoteOn: (Int) -> Unit) {
+class MidiParser(private val onKey: (channel: Int, note: Int, down: Boolean) -> Unit) {
     private var status = 0
     private var note = -1
 
@@ -18,11 +18,11 @@ class MidiParser(private val onNoteOn: (Int) -> Unit) {
                     status = if (byte < 0xf0) byte else 0 // system messages end running status
                     note = -1
                 }
-                status and 0xf0 == 0x90 -> {
+                status and 0xf0 == 0x90 || status and 0xf0 == 0x80 -> {
                     if (note < 0) {
                         note = byte
                     } else {
-                        if (byte > 0) onNoteOn(note)
+                        onKey(status and 0x0f, note, status and 0xf0 == 0x90 && byte > 0)
                         note = -1
                     }
                 }

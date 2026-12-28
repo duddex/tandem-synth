@@ -25,6 +25,7 @@ private class FakeSynth : SynthApi {
     val notes = mutableListOf<Int>()
     var triggers = 0
     var held = false
+    var gateOpen = false
     var running = false
     var position = -1
     val steps = arrayOfNulls<Step>(SEQ_STEPS)
@@ -47,6 +48,7 @@ private class FakeSynth : SynthApi {
     override fun noteOn(note: Int) { notes.add(note) }
     override fun trigger() { ++triggers }
     override fun setHold(hold: Boolean) { held = hold }
+    override fun setGate(open: Boolean) { gateOpen = open }
     override fun setPlaying(playing: Boolean) { running = playing }
     override fun setStep(step: Int, offset: Int, on: Boolean) { steps[step] = Step(offset, on) }
     override fun seqPosition() = position
@@ -87,6 +89,23 @@ class TandemScreenTest {
             assertTrue(synth.held)
             assertEquals(1, setups)
         }
+    }
+
+    @Test
+    fun gateStaysOpenWhileAKeyOrTrigIsDown() {
+        node("Keyboard").performTouchInput {
+            down(0, Offset(3f, height - 3f))
+            down(1, Offset(width - 3f, height - 3f))
+            up(0)
+        }
+        compose.runOnIdle { assertTrue("one finger is still down", synth.gateOpen) }
+        node("Keyboard").performTouchInput { up(1) }
+        compose.runOnIdle { assertTrue(!synth.gateOpen) }
+
+        node("Trigger").performTouchInput { down(center) }
+        compose.runOnIdle { assertTrue(synth.gateOpen) }
+        node("Trigger").performTouchInput { up() }
+        compose.runOnIdle { assertTrue(!synth.gateOpen) }
     }
 
     @Test

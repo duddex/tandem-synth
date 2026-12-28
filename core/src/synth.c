@@ -32,6 +32,7 @@ struct tandem_synth {
     td_ladder ladder;
     td_env vcf_env;
     td_env vca_env;
+    int hold, gate; /* either one holds the envelopes */
     td_decimator decimator[2];
     double dc_coef, dc_in, dc_out;
     unsigned int noise;
@@ -115,6 +116,7 @@ void tandem_reset(tandem_synth *s)
         s->ladder.s[i] = 0.0;
     td_env_reset(&s->vcf_env);
     td_env_reset(&s->vca_env);
+    s->hold = s->gate = 0;
     s->dc_in = s->dc_out = 0.0;
 }
 
@@ -154,10 +156,22 @@ void tandem_note_on(tandem_synth *s, int midi_note)
     tandem_trigger(s);
 }
 
+static void update_hold(tandem_synth *s)
+{
+    td_env_set_hold(&s->vcf_env, s->hold || s->gate);
+    td_env_set_hold(&s->vca_env, s->hold || s->gate);
+}
+
 void tandem_set_hold(tandem_synth *s, int hold)
 {
-    td_env_set_hold(&s->vcf_env, hold);
-    td_env_set_hold(&s->vca_env, hold);
+    s->hold = hold != 0;
+    update_hold(s);
+}
+
+void tandem_set_gate(tandem_synth *s, int open)
+{
+    s->gate = open != 0;
+    update_hold(s);
 }
 
 static double noise(tandem_synth *s)

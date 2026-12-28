@@ -23,9 +23,17 @@ import androidx.compose.runtime.mutableStateOf
 
 private val BLE_MIDI_SERVICE = ParcelUuid.fromString("03B80E5A-EDE8-4B33-A751-6CE34EC4C700")
 
+/** A key on a MIDI device, as something that holds the gate. */
+data class MidiKey(val device: Int, val port: Int, val channel: Int, val note: Int)
+
 /** Opens every MIDI input, also ones plugged in later, and pairs Bluetooth keyboards. */
 @RequiresApi(Build.VERSION_CODES.M) // Android's MIDI system
-class MidiController(private val context: Context, private val onNote: (Int) -> Unit) {
+class MidiController(
+    private val context: Context,
+    private val onKey: (MidiKey, Boolean) -> Unit,
+    /** A device went away, with whatever it still held. */
+    private val onGone: (device: Int) -> Unit,
+) {
     private val manager = context.getSystemService(Context.MIDI_SERVICE) as MidiManager?
     private val handler = Handler(Looper.getMainLooper())
     private val open = mutableMapOf<Int, Pair<MidiDevice, List<MidiOutputPort>>>()
@@ -70,7 +78,7 @@ class MidiController(private val context: Context, private val onNote: (Int) -> 
             }
             val ports = (0 until info.outputPortCount).mapNotNull { index ->
                 device.openOutputPort(index)?.also { port ->
-                    val parser = MidiParser(onNote)
+                    val parser = MidiParser { channel, note, down -> onKey(MidiKey(info.id, index, channel, note), down) }
                     port.connect(object : MidiReceiver() {
                         override fun onSend(msg: ByteArray, offset: Int, count: Int, timestamp: Long) =
                             parser.parse(msg, offset, count)
@@ -86,6 +94,7 @@ class MidiController(private val context: Context, private val onNote: (Int) -> 
         val (device, ports) = open.remove(id) ?: return
         ports.forEach { runCatching { it.close() } }
         runCatching { device.close() }
+        onGone(id)
         refreshNames()
     }
 

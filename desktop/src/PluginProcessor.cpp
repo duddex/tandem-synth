@@ -171,6 +171,7 @@ void TandemProcessor::prepareToPlay (double sampleRate, int)
     tandem_reset (synth.get());
     tandem_fx_reset (fx.get());
     handledTriggers = triggerRequests;
+    keysDown.reset();
     keyboardState.reset();
     setLatencySamples (tandem_latency_samples (synth.get()));
 }
@@ -196,6 +197,7 @@ void TandemProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
     updateParameters();
     tandem_set_hold (synth.get(), hold ? 1 : 0);
     tandem_seq_set_playing (seq.get(), playing ? 1 : 0);
+    updateGate();
 
     if (const int requested = triggerRequests; requested != handledTriggers)
     {
@@ -214,14 +216,32 @@ void TandemProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
     {
         const auto message = event.getMessage();
 
-        if (! message.isNoteOn())
+        const bool allOff = message.isAllNotesOff() || message.isAllSoundOff();
+
+        if (! message.isNoteOnOrOff() && ! allOff)
             continue;
 
         const int start = juce::jlimit (done, numSamples, event.samplePosition);
         render (left + done, right != nullptr ? right + done : nullptr, start - done);
         done = start;
-        tandem_seq_key (seq.get(), synth.get(), message.getNoteNumber()); // moves the root while playing
-        ++noteCounter;
+
+        if (allOff)
+        {
+            keysDown.reset();
+        }
+        else
+        {
+            const auto key = (size_t) ((message.getChannel() - 1) * 128 + message.getNoteNumber());
+            keysDown.set (key, message.isNoteOn());
+
+            if (message.isNoteOn())
+            {
+                tandem_seq_key (seq.get(), synth.get(), message.getNoteNumber()); // moves the root while playing
+                ++noteCounter;
+            }
+        }
+
+        updateGate();
     }
 
     render (left + done, right != nullptr ? right + done : nullptr, numSamples - done);
@@ -229,6 +249,13 @@ void TandemProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
     position = tandem_seq_position (seq.get());
     root = tandem_seq_get_root (seq.get());
     midi.clear();
+}
+
+// Keys and TRIGGER sustain the envelopes, except while the sequencer runs, when
+// keys only move its root.
+void TandemProcessor::updateGate()
+{
+    tandem_set_gate (synth.get(), ! playing && (keysDown.any() || triggerDown) ? 1 : 0);
 }
 
 // The sequencer drives the synth, whose output runs through the effects. A mono

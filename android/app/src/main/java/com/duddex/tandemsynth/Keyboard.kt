@@ -32,6 +32,9 @@ val PHONE_KEYBOARD = KeyboardLayout(48, 25)
 /** An octave and a half, C to F, for keys wide enough on a small phone. */
 val SMALL_PHONE_KEYBOARD = KeyboardLayout(48, 18)
 
+/** A finger on the keys, as something that holds the gate. */
+private data class Touch(val pointer: PointerId)
+
 private const val TABLET_MIN_SIDE_DP = 600
 private const val SMALL_PHONE_MAX_WIDTH_DP = 700
 
@@ -81,26 +84,34 @@ fun Keyboard(state: SynthState, layout: KeyboardLayout, modifier: Modifier = Mod
             .semantics { contentDescription = "Keyboard" }
             .pointerInput(layout) {
                 awaitEachGesture {
-                    do {
-                        val event = awaitPointerEvent()
-                        for (change in event.changes) {
-                            if (!change.pressed) {
-                                touches.remove(change.id)
-                                continue
-                            }
-                            val key = keyAt(change.position, size.width.toFloat(), size.height.toFloat(), layout.keys)
-                            if (key != (touches[change.id] ?: -1)) {
-                                if (key < 0) {
-                                    touches.remove(change.id)
-                                } else {
-                                    touches[change.id] = key
-                                    state.synth.noteOn(layout.lowNote + 12 * state.octave + key)
+                    fun release(id: PointerId) {
+                        touches.remove(id)
+                        state.gate.set(Touch(id), false)
+                    }
+                    try {
+                        do {
+                            val event = awaitPointerEvent()
+                            for (change in event.changes) {
+                                if (!change.pressed) {
+                                    release(change.id)
+                                    continue
                                 }
+                                val key = keyAt(change.position, size.width.toFloat(), size.height.toFloat(), layout.keys)
+                                if (key != (touches[change.id] ?: -1)) {
+                                    if (key < 0) {
+                                        release(change.id)
+                                    } else {
+                                        touches[change.id] = key
+                                        state.synth.noteOn(layout.lowNote + 12 * state.octave + key)
+                                        state.gate.set(Touch(change.id), true)
+                                    }
+                                }
+                                change.consume()
                             }
-                            change.consume()
-                        }
-                    } while (event.changes.any { it.pressed })
-                    touches.clear()
+                        } while (event.changes.any { it.pressed })
+                    } finally {
+                        touches.keys.toList().forEach(::release) // also when the gesture is cancelled
+                    }
                 }
             },
     ) {

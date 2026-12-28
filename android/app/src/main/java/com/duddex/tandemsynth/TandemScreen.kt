@@ -148,7 +148,11 @@ private fun Board(state: SynthState, fonts: Fonts, board: BoardSize, keyboard: K
             ) { state.play(!state.playing) }
             PushButton(
                 "TRIG", cell(1, 0), fonts, lamp = false, textSize = 11.5f, description = "Trigger", narrow = true,
-            ) { state.synth.trigger() }
+                onRelease = { state.gate.set("TRIG", false) },
+            ) {
+                state.synth.trigger()
+                state.gate.set("TRIG", true)
+            }
             PushButton("HOLD", cell(0, 1), fonts, lamp = state.hold, textSize = 11.5f, narrow = true) {
                 state.toggleHold()
             }

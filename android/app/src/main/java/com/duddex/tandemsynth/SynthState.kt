@@ -24,6 +24,8 @@ private val DEFAULT_PATTERN = listOf<Int?>(0, 0, 12, null, 7, 0, 3, null, 0, 0, 
 class SynthState(val synth: SynthApi, private val preferences: SharedPreferences?) {
     private val values = List(Param.COUNT) { mutableFloatStateOf(synth.paramDefault(it)) }
 
+    /** Keys and TRIG that are down. */
+    val gate = Gate(synth)
     var hold by mutableStateOf(false)
         private set
     private var octaveState by mutableIntStateOf(0)
@@ -68,6 +70,7 @@ class SynthState(val synth: SynthApi, private val preferences: SharedPreferences
         for (i in 0 until SEQ_STEPS) send(i)
         // The engine outlives the screen; a new screen starts stopped, Hold off.
         synth.setHold(false)
+        synth.setGate(false)
         synth.setPlaying(false)
         seqRoot = synth.seqRoot()
     }

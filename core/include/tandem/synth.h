@@ -78,13 +78,16 @@ void tandem_reset(tandem_synth *synth);
 void tandem_set_param(tandem_synth *synth, int param, float value);
 float tandem_get_param(const tandem_synth *synth, int param);
 
-/* Sets the pitch and triggers both envelopes. The envelopes are
- * attack/decay only, so there is no note off. */
+/* Sets the pitch and triggers both envelopes. A trigger alone runs attack then
+ * decay; the gate below is what sustains a note. */
 void tandem_note_on(tandem_synth *synth, int midi_note);
 /* Triggers both envelopes at the current pitch. */
 void tandem_trigger(tandem_synth *synth);
 /* While held, both envelopes rise to full level and stay there. */
 void tandem_set_hold(tandem_synth *synth, int hold);
+/* The same for as long as a key or button is down. Opening it triggers; closing
+ * it starts the decay, after the attack has finished, unless hold is on. */
+void tandem_set_gate(tandem_synth *synth, int open);
 
 /* Renders mono audio, replacing the contents of out. */
 void tandem_process(tandem_synth *synth, float *out, int frames);

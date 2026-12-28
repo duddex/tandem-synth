@@ -550,6 +550,7 @@ public:
 
         triggerButton.setTriggeredOnMouseDown (true);
         triggerButton.onClick = [this] { processor.trigger(); };
+        triggerButton.onStateChange = [this] { processor.setTriggerDown (triggerButton.isDown()); };
         holdButton.setClickingTogglesState (true);
         holdButton.setToggleState (p.isHeld(), juce::dontSendNotification);
         holdButton.onClick = [this] { processor.setHold (holdButton.getToggleState()); };
@@ -584,7 +585,11 @@ public:
         startTimerHz (30);
     }
 
-    ~TandemPanel() override  { setLookAndFeel (nullptr); }
+    ~TandemPanel() override
+    {
+        processor.setTriggerDown (false);
+        setLookAndFeel (nullptr);
+    }
 
     void paint (juce::Graphics& g) override
     {

@@ -73,7 +73,35 @@ int main (int argc, char** argv)
     }
 
     render (p, {}, 500);
-    CHECK (render (p) == 0.0f, "envelope has ended without a note off");
+    CHECK (render (p) > 0.01f, "a held note sustains");
+    {
+        juce::MidiBuffer release;
+        release.addEvent (juce::MidiMessage::noteOff (1, 60), 0);
+        render (p, release, 500);
+    }
+    CHECK (render (p) == 0.0f, "releasing the key ends it");
+
+    // The last key released closes the gate, and so does "all notes off".
+    {
+        juce::MidiBuffer chord;
+        chord.addEvent (juce::MidiMessage::noteOn (1, 60, (juce::uint8) 100), 0);
+        chord.addEvent (juce::MidiMessage::noteOn (2, 64, (juce::uint8) 100), 0);
+        chord.addEvent (juce::MidiMessage::noteOff (1, 60), 10);
+        render (p, chord, 500);
+        CHECK (render (p) > 0.01f, "one key is still down");
+        juce::MidiBuffer allOff;
+        allOff.addEvent (juce::MidiMessage::allNotesOff (2), 0);
+        render (p, allOff, 500);
+        CHECK (render (p) == 0.0f, "all notes off");
+    }
+
+    p.trigger();
+    p.setTriggerDown (true);
+    render (p, {}, 500);
+    CHECK (render (p) > 0.01f, "TRIGGER sustains while down");
+    p.setTriggerDown (false);
+    render (p, {}, 500);
+    CHECK (render (p) == 0.0f, "and decays when let go");
 
     juce::MidiBuffer off;
     off.addEvent (juce::MidiMessage::noteOn (1, 60, (juce::uint8) 0), 0); // velocity 0 = note off

@@ -5,7 +5,8 @@ import org.junit.Test
 
 class MidiParserTest {
     private val notes = mutableListOf<Int>()
-    private val parser = MidiParser { notes.add(it) }
+    private val released = mutableListOf<Int>()
+    private val parser = MidiParser { _, note, down -> (if (down) notes else released).add(note) }
 
     private fun send(vararg bytes: Int) {
         val data = ByteArray(bytes.size) { bytes[it].toByte() }
@@ -19,9 +20,10 @@ class MidiParserTest {
     }
 
     @Test
-    fun velocityZeroAndNoteOffAreIgnored() {
-        send(0x90, 60, 0, 0x80, 60, 64)
+    fun velocityZeroAndNoteOffReleaseTheKey() {
+        send(0x90, 60, 0, 0x80, 61, 64, 62, 0)
         assertEquals(emptyList<Int>(), notes)
+        assertEquals(listOf(60, 61, 62), released)
     }
 
     @Test

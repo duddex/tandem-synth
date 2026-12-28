@@ -31,6 +31,7 @@ public:
     void noteOn(int note);
     void trigger();
     void setHold(bool shouldHold);
+    void setGate(bool open); // a key or TRIG is down
     void setPlaying(bool shouldPlay);
     void setStep(int step, int offset, bool on);
     int seqPosition() const { return position.load(std::memory_order_relaxed); }
@@ -72,6 +73,7 @@ private:
 
     std::array<std::atomic<float>, kParamCount> params;
     std::atomic<bool> hold{false};
+    std::atomic<bool> gate{false};
     std::atomic<bool> playing{false};
     std::array<std::atomic<int>, TANDEM_SEQ_STEPS> steps; // offset * 2 + on
     std::atomic<int> position{-1};                        // written by the audio thread

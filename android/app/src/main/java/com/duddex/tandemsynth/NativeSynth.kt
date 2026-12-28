@@ -16,6 +16,7 @@ object NativeSynth : SynthApi {
     external override fun noteOn(note: Int)
     external override fun trigger()
     external override fun setHold(hold: Boolean)
+    external override fun setGate(open: Boolean)
     external override fun setPlaying(playing: Boolean)
     external override fun setStep(step: Int, offset: Int, on: Boolean)
     external override fun seqPosition(): Int

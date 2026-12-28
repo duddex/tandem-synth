@@ -124,7 +124,10 @@ void Engine::onErrorAfterClose(oboe::AudioStream *closed, oboe::Result error) {
 oboe::DataCallbackResult Engine::onAudioReady(oboe::AudioStream *, void *audioData, int32_t numFrames) {
     applyParams();
     tandem_set_hold(synth, hold.load(std::memory_order_relaxed));
-    tandem_seq_set_playing(seq, playing.load(std::memory_order_relaxed));
+    const bool running = playing.load(std::memory_order_relaxed);
+    tandem_seq_set_playing(seq, running);
+    // While the sequencer runs, keys move its root and do not hold notes.
+    tandem_set_gate(synth, !running && gate.load(std::memory_order_relaxed));
 
     uint32_t read = queueRead.load(std::memory_order_relaxed);
     const uint32_t write = queueWrite.load(std::memory_order_acquire);
@@ -172,6 +175,8 @@ void Engine::noteOn(int note) {
 void Engine::trigger() { push(kTrigger); }
 
 void Engine::setHold(bool shouldHold) { hold.store(shouldHold); }
+
+void Engine::setGate(bool open) { gate.store(open); }
 
 void Engine::setPlaying(bool shouldPlay) { playing.store(shouldPlay); }
 

@@ -42,14 +42,9 @@ class MainActivity : ComponentActivity() {
         state = SynthState(NativeSynth, getPreferences(MODE_PRIVATE))
         NativeSynth.setBufferBursts(state.bufferBursts)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
-            midi = MidiController(this) { note ->
-                NativeSynth.noteOn(note) // straight from the MIDI thread
-                handler.post {
-                    state.midiActive = true
-                    handler.removeCallbacks(lampOff)
-                    handler.postDelayed(lampOff, 130)
-                }
-            }.also { it.start() }
+            midi = MidiController(this, onKey = ::midiKey, onGone = { device ->
+                state.gate.releaseIf { it is MidiKey && it.device == device }
+            }).also { it.start() }
         }
 
         setContent {
@@ -63,6 +58,18 @@ class MainActivity : ComponentActivity() {
                     setupOpen = false
                 })
             }
+        }
+    }
+
+    /** Called straight from the MIDI thread. */
+    private fun midiKey(key: MidiKey, down: Boolean) {
+        if (down) NativeSynth.noteOn(key.note)
+        state.gate.set(key, down)
+        if (!down) return
+        handler.post {
+            state.midiActive = true
+            handler.removeCallbacks(lampOff)
+            handler.postDelayed(lampOff, 130)
         }
     }
 
@@ -88,6 +95,7 @@ class MainActivity : ComponentActivity() {
     // Audio and sequencer stop in the background.
     override fun onStop() {
         state.play(false)
+        state.gate.releaseAll()
         state.save()
         NativeSynth.stop()
         super.onStop()

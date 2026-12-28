@@ -4,6 +4,8 @@
 #include <tandem/fx.h>
 #include <tandem/seq.h>
 
+#include <bitset>
+
 // Parameter numbers run through the three core tables in turn.
 constexpr int tandemFxBase = TANDEM_PARAM_COUNT;
 constexpr int tandemSeqBase = tandemFxBase + TANDEM_FX_PARAM_COUNT;
@@ -45,6 +47,7 @@ public:
 
     // Used by the editor, safe to call from the message thread.
     void trigger()                      { ++triggerRequests; }
+    void setTriggerDown (bool isDown)   { triggerDown = isDown; } // sustains like a held key
     void setHold (bool shouldHold)      { hold = shouldHold; }
     bool isHeld() const                 { return hold; }
     int getNoteCounter() const          { return noteCounter; }
@@ -70,6 +73,7 @@ private:
     void updateParameters();
     double readHostTempo() const;
     void render (float* left, float* right, int frames);
+    void updateGate();
     void resetSteps();
 
     juce::AudioProcessorValueTreeState state;
@@ -85,6 +89,8 @@ private:
     std::atomic<int> steps[TANDEM_SEQ_STEPS]; // offset * 2 + on
     std::atomic<int> octave { 0 };
     std::atomic<int> triggerRequests { 0 };
+    std::atomic<bool> triggerDown { false };
+    std::bitset<16 * 128> keysDown; // by channel and note, audio thread only
     std::atomic<int> noteCounter { 0 };
     int handledTriggers = 0;
 

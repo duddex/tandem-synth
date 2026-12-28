@@ -236,6 +236,75 @@ static void test_envelope(void)
     CHECK(abs(n - 500) <= 3, "release of hold took %d", n);
 }
 
+/* Level of the loudest sample in the next tenth of a second. */
+static double loudness(tandem_synth *s)
+{
+    static float x[4800];
+    double peak = 0;
+    int i;
+    tandem_process(s, x, 4800);
+    for (i = 0; i < 4800; ++i) if (fabs(x[i]) > peak) peak = fabs(x[i]);
+    return peak;
+}
+
+static tandem_synth *short_synth(float attack)
+{
+    tandem_synth *s = tandem_create(SR, 2);
+    tandem_set_param(s, TANDEM_VCA_ATTACK, attack);
+    tandem_set_param(s, TANDEM_VCA_DECAY, 0.02f);
+    tandem_set_param(s, TANDEM_EG_AMOUNT, 0.0f);
+    tandem_reset(s);
+    return s;
+}
+
+static void skip(tandem_synth *s, int tenths)
+{
+    while (tenths-- > 0) loudness(s);
+}
+
+static void test_gate(void)
+{
+    tandem_synth *s = short_synth(0.001f);
+
+    tandem_note_on(s, 60); /* a trigger alone dies away */
+    skip(s, 3);
+    CHECK(loudness(s) < 1e-4, "trigger sustained");
+
+    tandem_note_on(s, 60);
+    tandem_set_gate(s, 1);
+    skip(s, 20);
+    CHECK(loudness(s) > 0.05, "gate does not sustain");
+    tandem_set_gate(s, 0);
+    skip(s, 3);
+    CHECK(loudness(s) < 1e-4, "no decay after the gate");
+
+    /* Hold and the gate do not release each other. */
+    tandem_set_hold(s, 1);
+    tandem_set_gate(s, 1);
+    tandem_set_gate(s, 0);
+    skip(s, 3);
+    CHECK(loudness(s) > 0.05, "closing the gate ended hold");
+    tandem_set_gate(s, 1);
+    tandem_set_hold(s, 0);
+    skip(s, 3);
+    CHECK(loudness(s) > 0.05, "ending hold closed the gate");
+    tandem_destroy(s);
+
+    /* Released during a long attack: it finishes, then decays. */
+    s = short_synth(0.5f);
+    tandem_set_gate(s, 1);
+    skip(s, 1);
+    tandem_set_gate(s, 0);
+    skip(s, 3);
+    CHECK(loudness(s) > 0.05, "release cut the attack short");
+    skip(s, 3);
+    CHECK(loudness(s) < 1e-4, "stuck after the attack");
+    tandem_destroy(s);
+
+    CHECK(tandem_get_param_info(TANDEM_VCA_DECAY)->min_value == 0.005f, "shortest decay");
+    CHECK(tandem_get_param_info(TANDEM_VCF_DECAY)->min_value == 0.005f, "shortest filter decay");
+}
+
 static void test_silence_and_stress(void)
 {
     static float x[4096];
@@ -292,6 +361,7 @@ int main(void)
 {
     test_params();
     test_envelope();
+    test_gate();
     test_pitch();
     test_waves();
     test_aliasing();

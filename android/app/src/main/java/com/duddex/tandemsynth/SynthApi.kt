@@ -50,6 +50,8 @@ interface SynthApi {
     fun noteOn(note: Int)
     fun trigger()
     fun setHold(hold: Boolean)
+    /** Open while a key or TRIG is down, which sustains the envelopes. */
+    fun setGate(open: Boolean)
     fun setPlaying(playing: Boolean)
     fun setStep(step: Int, offset: Int, on: Boolean)
     /** The sounding step, or -1 when stopped. */
