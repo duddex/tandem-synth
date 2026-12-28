@@ -12,8 +12,8 @@
 #define WAVE(id, name) { id, name, 0.0f, 2.0f, 0.0f, TANDEM_CURVE_STEPPED }
 #define LEVEL(id, name, def) { id, name, 0.0f, 1.0f, def, TANDEM_CURVE_LINEAR }
 #define DIVIDE(id, name) { id, name, 1.0f, 16.0f, 2.0f, TANDEM_CURVE_STEPPED }
-#define ATTACK(id, name, def) { id, name, 0.001f, 10.0f, def, TANDEM_CURVE_LOG }
-#define DECAY(id, name, def) { id, name, 0.005f, 10.0f, def, TANDEM_CURVE_LOG }
+#define ATTACK(id, name, def) { id, name, 0.001f, 10.0f, def, TANDEM_CURVE_CUBIC }
+#define DECAY(id, name, def) { id, name, 0.005f, 10.0f, def, TANDEM_CURVE_CUBIC }
 
 static const tandem_param_info infos[TANDEM_PARAM_COUNT] = {
     FREQ("vco1_freq", "VCO 1 Frequency"),
@@ -57,6 +57,8 @@ float tandem_param_to_normalised(int param, float value)
     value = clampf(value, info->min_value, info->max_value);
     if (info->curve == TANDEM_CURVE_LOG)
         return clampf(logf(value / info->min_value) / logf(info->max_value / info->min_value), 0.0f, 1.0f);
+    if (info->curve == TANDEM_CURVE_CUBIC)
+        return clampf(cbrtf((value - info->min_value) / (info->max_value - info->min_value)), 0.0f, 1.0f);
     return (value - info->min_value) / (info->max_value - info->min_value);
 }
 
@@ -69,6 +71,8 @@ float tandem_param_from_normalised(int param, float normalised)
     normalised = clampf(normalised, 0.0f, 1.0f);
     if (info->curve == TANDEM_CURVE_LOG)
         value = info->min_value * powf(info->max_value / info->min_value, normalised);
+    else if (info->curve == TANDEM_CURVE_CUBIC)
+        value = info->min_value + (info->max_value - info->min_value) * normalised * normalised * normalised;
     else
         value = info->min_value + normalised * (info->max_value - info->min_value);
     if (info->curve == TANDEM_CURVE_STEPPED)

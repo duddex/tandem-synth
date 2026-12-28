@@ -48,7 +48,8 @@ typedef enum tandem_wave {
 typedef enum tandem_curve {
     TANDEM_CURVE_LINEAR,
     TANDEM_CURVE_LOG,
-    TANDEM_CURVE_STEPPED
+    TANDEM_CURVE_STEPPED,
+    TANDEM_CURVE_CUBIC /* min + (max - min) * position^3, for the synth's times */
 } tandem_curve;
 
 typedef struct tandem_param_info {

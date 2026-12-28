@@ -357,6 +357,31 @@ static void test_params(void)
     CHECK(strcmp(text, "4 ms") == 0, "%s", text);
 }
 
+/* The time knobs: fine at the short end without crowding the long one. */
+static void test_time_curve(void)
+{
+    const int times[] = { TANDEM_VCF_ATTACK, TANDEM_VCF_DECAY, TANDEM_VCA_ATTACK, TANDEM_VCA_DECAY };
+    int i, step;
+    for (i = 0; i < 4; ++i) {
+        const int p = times[i];
+        const tandem_param_info *info = tandem_get_param_info(p);
+        const float half = info->min_value + (10.0f - info->min_value) * 0.125f;
+        float last = 0.0f;
+        CHECK(info->curve == TANDEM_CURVE_CUBIC, "%s curve", info->id);
+        CHECK(fabsf(tandem_param_from_normalised(p, 0.5f) - half) < 1e-4f, "%s half way", info->id);
+        CHECK(tandem_param_from_normalised(p, 0.0f) == info->min_value, "%s bottom", info->id);
+        CHECK(fabsf(tandem_param_from_normalised(p, 1.0f) - 10.0f) < 1e-4f, "%s top", info->id);
+        CHECK(10.0f - tandem_param_from_normalised(p, 0.99f) < 0.31f, "%s last percent", info->id);
+        for (step = 0; step <= 100; ++step) {
+            const float value = tandem_param_from_normalised(p, step / 100.0f);
+            CHECK(value > last, "%s not rising at %d", info->id, step);
+            CHECK(fabsf(tandem_param_to_normalised(p, value) - step / 100.0f) < 0.002f,
+                  "%s reverse at %d", info->id, step);
+            last = value;
+        }
+    }
+}
+
 static void test_cc(void)
 {
     const int cc[] = { 7, 22, 23, 24, 28, 29, 71, 74 };
@@ -379,6 +404,7 @@ static void test_cc(void)
 
 int main(void)
 {
+    test_time_curve();
     test_cc();
     test_params();
     test_envelope();
