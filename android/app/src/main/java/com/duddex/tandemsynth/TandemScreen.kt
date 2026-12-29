@@ -34,6 +34,8 @@ import kotlinx.coroutines.delay
 private const val MIN_WIDTH = 814
 private const val MIN_HEIGHT = 390
 private const val MARGIN = 10
+/** The octave buttons' column, left of the keys. */
+private const val KEYS_LEFT = 62
 
 /** The board's size in units, and where the space beyond the minimum goes. */
 private class BoardSize(val width: Float, val height: Float) {
@@ -75,7 +77,10 @@ fun TandemScreen(state: SynthState, onSetup: () -> Unit) {
         val scale = minOf(widthPx / MIN_WIDTH, heightPx / MIN_HEIGHT).takeIf { it > 0f } ?: density.density
         val board = BoardSize(widthPx / scale, heightPx / scale)
         // By the screen's real size, not the board's: it decides how wide a key is to a finger.
-        val keyboard = keyboardFor(constraints.maxWidth / density.density, constraints.maxHeight / density.density)
+        val keyboard = keyboardFor(
+            (board.width - KEYS_LEFT) * scale / density.density,
+            isTablet(constraints.maxWidth / density.density, constraints.maxHeight / density.density),
+        )
 
         Canvas(Modifier.fillMaxSize()) {
             val keys = top + board.keysTop * scale
@@ -188,7 +193,7 @@ private fun Board(state: SynthState, fonts: Fonts, board: BoardSize, keyboard: K
             textSize = 24f, description = "Octave down",
         ) { state.octave -= 1 }
         val keys = board.keysTop + 7
-        Keyboard(state, keyboard, Modifier.at(62f, keys).size((board.width - 62).dp, (board.height - keys).dp))
+        Keyboard(state, keyboard, Modifier.at(KEYS_LEFT.toFloat(), keys).size((board.width - KEYS_LEFT).dp, (board.height - keys).dp))
     }
 }
 

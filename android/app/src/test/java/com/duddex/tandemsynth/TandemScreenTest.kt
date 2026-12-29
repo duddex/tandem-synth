@@ -307,17 +307,38 @@ class TandemScreenTest {
     }
 
     @Test
-    @Config(sdk = [35], qualifiers = "w640dp-h360dp-land-xhdpi")
-    fun smallPhoneHasAnOctaveAndAHalf() {
+    @Config(sdk = [35], qualifiers = "w560dp-h320dp-land-xhdpi")
+    fun verySmallPhoneHasAnOctaveAndAHalf() {
         playOuterKeys()
         compose.runOnIdle { assertEquals(listOf(48, 65), synth.notes) }
     }
 
     @Test
-    @Config(sdk = [35], qualifiers = "w1024dp-h768dp-land-mdpi")
-    fun tabletHasThreeOctaves() {
+    @Config(sdk = [35], qualifiers = "w640dp-h360dp-land-xhdpi")
+    fun smallPhoneHasTwoOctaves() {
+        playOuterKeys()
+        compose.runOnIdle { assertEquals(listOf(48, 72), synth.notes) }
+    }
+
+    @Test
+    @Config(sdk = [35], qualifiers = "w932dp-h390dp-land-xhdpi")
+    fun widePhoneHasThreeOctaves() {
         playOuterKeys()
         compose.runOnIdle { assertEquals(listOf(36, 72), synth.notes) }
+    }
+
+    @Test
+    @Config(sdk = [35], qualifiers = "w1024dp-h768dp-land-mdpi")
+    fun smallTabletHasTwoOctaves() {
+        playOuterKeys()
+        compose.runOnIdle { assertEquals(listOf(48, 72), synth.notes) }
+    }
+
+    @Test
+    @Config(sdk = [35], qualifiers = "w1280dp-h800dp-land-mdpi")
+    fun bigTabletStartsOnF() {
+        playOuterKeys()
+        compose.runOnIdle { assertEquals(listOf(41, 72), synth.notes) }
     }
 
     @Test

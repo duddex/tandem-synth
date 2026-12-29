@@ -70,9 +70,11 @@ sequencer and the synced delay, and uses **TEMPO** only if the host gives none.
 The synth plays one note at a time. MIDI note 60 plays the pitches set on the
 two **FREQUENCY** knobs (two octaves either side of middle C, 261.6 Hz), and other
 notes move both oscillators together. The apps and plugins have an on-screen
-keyboard (notes 36-72), which can be shifted by up to two octaves. On phones the
-Android keyboard has wider keys: two octaves from note 48, or one and a half on
-screens narrower than 700 dp. Plugins also take the host's MIDI.
+keyboard (notes 36-72 on the desktop), which can be shifted by up to two
+octaves. The Android keyboard shows as many keys as fit at a comfortable width
+(at least 38 dp a white key on phones, 52 dp on tablets): from an octave and a
+half to five octaves, C to C, or F to C on big tablets. Plugins also take the
+host's MIDI.
 
 ### Oscillator drift
 

@@ -27,33 +27,42 @@ data class KeyboardLayout(val lowNote: Int, val keys: Int)
 
 /** Three octaves, C to C, as in the C core's header. */
 val TABLET_KEYBOARD = KeyboardLayout(36, 37)
-/** Two octaves around middle C. */
-val PHONE_KEYBOARD = KeyboardLayout(48, 25)
-/** An octave and a half, C to F, for keys wide enough on a small phone. */
-val SMALL_PHONE_KEYBOARD = KeyboardLayout(48, 18)
 
 /** A finger on the keys, as something that holds the gate. */
 private data class Touch(val pointer: PointerId)
 
 private const val TABLET_MIN_SIDE_DP = 600
-private const val SMALL_PHONE_MAX_WIDTH_DP = 700
+/** The narrowest white key. Tablets have the room for keys that are easier to hit. */
+private const val PHONE_KEY_DP = 38
+private const val TABLET_KEY_DP = 52
 
-/** The keyboard for a landscape screen of this size. */
-fun keyboardFor(widthDp: Float, heightDp: Float): KeyboardLayout = when {
-    minOf(widthDp, heightDp) >= TABLET_MIN_SIDE_DP -> TABLET_KEYBOARD
-    widthDp >= SMALL_PHONE_MAX_WIDTH_DP -> PHONE_KEYBOARD
-    else -> SMALL_PHONE_KEYBOARD
+fun isTablet(widthDp: Float, heightDp: Float): Boolean = minOf(widthDp, heightDp) >= TABLET_MIN_SIDE_DP
+
+/**
+ * As many keys as fit at a comfortable width: C to C over one to five octaves,
+ * C to F on small phones, or F to C on big tablets.
+ */
+fun keyboardFor(keysWidthDp: Float, tablet: Boolean): KeyboardLayout {
+    val room = (keysWidthDp / if (tablet) TABLET_KEY_DP else PHONE_KEY_DP).toInt()
+    if (tablet && room in 22..28) return KeyboardLayout(41, 32) // 19 white keys, F2 to C5
+    if (room in 11..14) return KeyboardLayout(48, 18) // 11 white keys, C3 to F4
+    return when (val octaves = ((room - 1) / 7).coerceIn(1, 5)) {
+        1 -> KeyboardLayout(60, 13)
+        2 -> KeyboardLayout(48, 25)
+        5 -> KeyboardLayout(24, 61)
+        else -> KeyboardLayout(36, 12 * octaves + 1)
+    }
 }
 
-fun isBlackKey(key: Int): Boolean = key % 12 in intArrayOf(1, 3, 6, 8, 10)
+fun isBlackKey(note: Int): Boolean = note % 12 in intArrayOf(1, 3, 6, 8, 10)
 
-private fun whiteKeysBelow(key: Int): Int = (0 until key).count { !isBlackKey(it) }
+private fun whiteKeysBelow(key: Int, lowNote: Int): Int = (0 until key).count { !isBlackKey(lowNote + it) }
 
 /** Outline of a key, counted from the leftmost one. */
-fun keyRect(key: Int, width: Float, height: Float, keys: Int = TABLET_KEYBOARD.keys): Rect {
-    val white = width / whiteKeysBelow(keys)
-    val x = whiteKeysBelow(key) * white
-    return if (isBlackKey(key)) {
+fun keyRect(key: Int, width: Float, height: Float, layout: KeyboardLayout = TABLET_KEYBOARD): Rect {
+    val white = width / whiteKeysBelow(layout.keys, layout.lowNote)
+    val x = whiteKeysBelow(key, layout.lowNote) * white
+    return if (isBlackKey(layout.lowNote + key)) {
         Rect(x - white * 0.32f, 0f, x + white * 0.32f, height * 0.6f)
     } else {
         Rect(x, 0f, x + white, height)
@@ -61,10 +70,10 @@ fun keyRect(key: Int, width: Float, height: Float, keys: Int = TABLET_KEYBOARD.k
 }
 
 /** The key under a point, or -1. Black keys lie on top. */
-fun keyAt(point: Offset, width: Float, height: Float, keys: Int = TABLET_KEYBOARD.keys): Int {
+fun keyAt(point: Offset, width: Float, height: Float, layout: KeyboardLayout = TABLET_KEYBOARD): Int {
     for (black in booleanArrayOf(true, false)) {
-        for (key in 0 until keys) {
-            if (isBlackKey(key) == black && keyRect(key, width, height, keys).contains(point)) return key
+        for (key in 0 until layout.keys) {
+            if (isBlackKey(layout.lowNote + key) == black && keyRect(key, width, height, layout).contains(point)) return key
         }
     }
     return -1
@@ -96,7 +105,7 @@ fun Keyboard(state: SynthState, layout: KeyboardLayout, modifier: Modifier = Mod
                                     release(change.id)
                                     continue
                                 }
-                                val key = keyAt(change.position, size.width.toFloat(), size.height.toFloat(), layout.keys)
+                                val key = keyAt(change.position, size.width.toFloat(), size.height.toFloat(), layout)
                                 if (key != (touches[change.id] ?: -1)) {
                                     if (key < 0) {
                                         release(change.id)
@@ -126,8 +135,8 @@ fun Keyboard(state: SynthState, layout: KeyboardLayout, modifier: Modifier = Mod
             typeface = labelFace
         }
         for (key in 0 until layout.keys) {
-            if (isBlackKey(key)) continue
-            val r = keyRect(key, size.width, size.height, layout.keys)
+            if (isBlackKey(layout.lowNote + key)) continue
+            val r = keyRect(key, size.width, size.height, layout)
             drawRoundRect(
                 if (key in down) Orange else Color(0xfff4eeda),
                 Offset(r.left, -radius.y), Size(r.width - gap, r.height + radius.y), radius,
@@ -141,8 +150,8 @@ fun Keyboard(state: SynthState, layout: KeyboardLayout, modifier: Modifier = Mod
             }
         }
         for (key in 0 until layout.keys) {
-            if (!isBlackKey(key)) continue
-            val r = keyRect(key, size.width, size.height, layout.keys)
+            if (!isBlackKey(layout.lowNote + key)) continue
+            val r = keyRect(key, size.width, size.height, layout)
             drawRoundRect(
                 if (key in down) Color(0xffa86c34) else Color(0xff161616),
                 Offset(r.left, -radius.y), Size(r.width, r.height + radius.y), radius,
