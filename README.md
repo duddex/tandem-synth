@@ -9,6 +9,11 @@ that is still in its attack ignores new triggers. With different attack times,
 the filter and the volume follow the same notes in different rhythms (see
 [Envelopes](#envelopes)).
 
+Builds for Windows, macOS, Linux and Android are on the
+[Releases page](https://github.com/duddex/tandem-synth/releases). They can be
+older than what this page describes; to get the latest, build it yourself (see
+[below](#build-the-desktop-app-and-plugins)).
+
 ## Screenshots
 
 ### Android
@@ -187,6 +192,7 @@ SETUP says that dropouts are not counted.
 | `desktop/` | JUCE 9 standalone app, VST3 and AU |
 | `android/` | Kotlin and Compose app, Oboe and NDK |
 | `tests/` | Core, effects, sequencer and processor tests |
+| `tools/` | Renders a demo of the sound engine to a WAV file |
 | `docs/` | Screenshots |
 | `assets/` | Fonts (SIL Open Font License) and the desktop icon |
 
@@ -234,9 +240,9 @@ cd android
 
 ## Install the APK on a phone
 
-The build above writes `android/app/build/outputs/apk/debug/app-debug.apk`.
-It runs on Android 5.1 or newer. MIDI keyboards, USB or Bluetooth, need
-Android 6 or newer.
+Take the APK from the Releases page, or use the one the build above writes to
+`android/app/build/outputs/apk/debug/app-debug.apk`. It runs on Android 5.1 or
+newer. MIDI keyboards, USB or Bluetooth, need Android 6 or newer.
 
 **On the phone, without a computer connection**
 
@@ -261,7 +267,7 @@ Menu names differ a little between phone makers.
 
 **If the update is refused** ("App not installed", or
 `INSTALL_FAILED_UPDATE_INCOMPATIBLE`), the installed copy was signed with a
-different key, usually because it was built on another computer. Uninstall it
+different key, for example a release build over one you built yourself. Uninstall it
 first, which also deletes its saved settings:
 
 ```sh
@@ -269,4 +275,7 @@ adb uninstall com.duddex.tandemsynth
 ```
 
 A debug APK is for testing only. A release build (`./gradlew assembleRelease`)
-comes out unsigned and has to be signed with your own key before it installs.
+is signed with your own key if `~/.android/tandem-keystore.properties`, or the
+file named by `TANDEM_KEYSTORE`, gives `storeFile`, `storePassword`,
+`keyAlias` and `keyPassword`. Without it the APK comes out unsigned and does
+not install.
