@@ -197,15 +197,16 @@ fun WaveSwitch(state: SynthState, param: Int, fonts: Fonts, modifier: Modifier =
     }
 }
 
-fun DrawScope.drawLamp(centre: Offset, diameter: Float, on: Boolean) {
+fun DrawScope.drawLamp(centre: Offset, diameter: Float, on: Boolean, color: Color = Amber) {
+    val dark = if (color == Red) Color(0xff4a1f1c) else Color(0xff4a3520)
     if (on) {
         drawCircle(
-            Brush.radialGradient(listOf(Amber.copy(alpha = 0.7f), Amber.copy(alpha = 0f)), centre, diameter * 1.3f),
+            Brush.radialGradient(listOf(color.copy(alpha = 0.7f), color.copy(alpha = 0f)), centre, diameter * 1.3f),
             diameter * 1.3f,
             centre,
         )
     }
-    drawCircle(if (on) Amber else Color(0xff4a3520), diameter / 2, centre)
+    drawCircle(if (on) color else dark, diameter / 2, centre)
 }
 
 /** Cream push button that acts as soon as it is touched. */
@@ -215,6 +216,7 @@ fun PushButton(
     modifier: Modifier,
     fonts: Fonts,
     lamp: Boolean? = null,
+    lampColor: Color = Red,
     textSize: Float = 14f,
     description: String = text,
     narrow: Boolean = false,
@@ -256,7 +258,7 @@ fun PushButton(
             drawRoundRect(Cream, top, face, radius)
             drawRoundRect(Color.Black, top, face, radius, style = Stroke(2.dp.toPx()))
             if (lamp != null) {
-                drawLamp(Offset((if (narrow) 9 else 18).dp.toPx(), top.y + face.height / 2), 9.dp.toPx(), lamp || down)
+                drawLamp(Offset((if (narrow) 9 else 18).dp.toPx(), top.y + face.height / 2), 9.dp.toPx(), lamp || down, lampColor)
             }
         }
         Label(

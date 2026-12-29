@@ -251,13 +251,13 @@ private fun Effects(state: SynthState, fonts: Fonts) {
     listOf("Room", "Hall", "Plate").forEachIndexed { index, name ->
         PushButton(
             name.uppercase(), Modifier.at(76 + 66 * index, 118).size(62.dp, 32.dp), fonts,
-            lamp = type == index, textSize = 11.5f, description = "Reverb $name", narrow = true,
+            lamp = type == index, lampColor = Amber, textSize = 11.5f, description = "Reverb $name", narrow = true,
         ) { state.set(Param.REVERB_TYPE, index.toFloat()) }
     }
     val frozen = state.value(Param.REVERB_FREEZE) >= 0.5f
     PushButton(
         "FREEZE", Modifier.at(334, 118).size(62.dp, 32.dp), fonts,
-        lamp = frozen, textSize = 11.5f, description = "Freeze", narrow = true,
+        lamp = frozen, lampColor = Amber, textSize = 11.5f, description = "Freeze", narrow = true,
     ) { state.set(Param.REVERB_FREEZE, if (frozen) 0f else 1f) }
 
     RowName("REVERB", 193, fonts)

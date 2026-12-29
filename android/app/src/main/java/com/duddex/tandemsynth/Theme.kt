@@ -19,6 +19,7 @@ val Ink = Color(0xff101b1e)
 val Enamel = Color(0xff17333a)
 val Orange = Color(0xfff09a4a)
 val Amber = Color(0xffffb347)
+val Red = Color(0xffff3b30)
 val Frame = Color(0xff6f8a8c)
 
 class Fonts(assets: AssetManager) {

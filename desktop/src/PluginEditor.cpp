@@ -10,6 +10,7 @@ const juce::Colour ink    { 0xff101b1e };
 const juce::Colour enamel { 0xff17333a };
 const juce::Colour orange { 0xfff09a4a };
 const juce::Colour amber  { 0xffffb347 };
+const juce::Colour red    { 0xffff3b30 };
 const juce::Colour frame  { 0xff6f8a8c };
 
 constexpr int panelWidth = 1200, panelHeight = 460, keyboardHeight = 220, woodWidth = 26, octaveWidth = 62;
@@ -38,16 +39,17 @@ void drawText (juce::Graphics& g, const juce::String& text, const juce::Font& fo
     g.drawText (text, area, justification, false);
 }
 
-void drawLamp (juce::Graphics& g, juce::Point<float> centre, float diameter, bool on)
+void drawLamp (juce::Graphics& g, juce::Point<float> centre, float diameter, bool on, juce::Colour colour = amber)
 {
+    const auto dark = juce::Colour (colour == red ? 0xff4a1f1c : 0xff4a3520);
     auto dot = juce::Rectangle<float> (diameter, diameter).withCentre (centre);
     if (on)
     {
-        g.setGradientFill ({ amber.withAlpha (0.7f), centre, amber.withAlpha (0.0f),
+        g.setGradientFill ({ colour.withAlpha (0.7f), centre, colour.withAlpha (0.0f),
                              centre.translated (diameter * 1.3f, 0.0f), true });
         g.fillEllipse (dot.expanded (diameter * 0.8f));
     }
-    g.setColour (on ? amber : juce::Colour (0xff4a3520));
+    g.setColour (on ? colour : dark);
     g.fillEllipse (dot);
 }
 
@@ -257,7 +259,8 @@ private:
 class LampButton final : public juce::Button
 {
 public:
-    explicit LampButton (const juce::String& caption, bool hasLamp = true) : juce::Button (caption), lamp (hasLamp) {}
+    explicit LampButton (const juce::String& caption, bool hasLamp = true, juce::Colour lampColour = red)
+        : juce::Button (caption), lamp (hasLamp), colour (lampColour) {}
 
     void paintButton (juce::Graphics& g, bool, bool down) override
     {
@@ -272,12 +275,13 @@ public:
         g.drawRoundedRectangle (area.reduced (1), 5.0f, 2.0f);
 
         if (lamp)
-            drawLamp (g, { area.getX() + 18.0f, area.getCentreY() }, 9.0f, getToggleState() || (down && ! getClickingTogglesState()));
+            drawLamp (g, { area.getX() + 18.0f, area.getCentreY() }, 9.0f, getToggleState() || (down && ! getClickingTogglesState()), colour);
         drawText (g, getButtonText(), condensed (15.0f, true, 0.13f), ink, area.withTrimmedLeft (lamp ? 22.0f : 0.0f));
     }
 
 private:
     const bool lamp;
+    const juce::Colour colour;
 };
 
 //==============================================================================
@@ -608,7 +612,7 @@ public:
         drawText (g, "TANDEM", wide (34.0f, 0.22f), cream, { 56, 12, 300, 58 }, juce::Justification::centredLeft);
         drawText (g, "TWIN OSCILLATOR SYNTHESIZER", condensed (15.0f, false, 0.26f), cream,
                   { 360, 24, 420, 40 }, juce::Justification::centredLeft);
-        drawLamp (g, { 1096, 40 }, 11.0f, midiLamp > 0);
+        drawLamp (g, { 1096, 40 }, 11.0f, midiLamp > 0, red);
         drawText (g, "MIDI", condensed (13.0f, false, 0.15f), cream, { 1108, 30, 46, 20 });
 
         g.setColour (orange);
@@ -676,7 +680,7 @@ private:
         const char* names[] = { "ROOM", "HALL", "PLATE" };
         for (int i = 0; i < 3; ++i)
         {
-            auto* button = typeButtons.add (new LampButton (names[i]));
+            auto* button = typeButtons.add (new LampButton (names[i], true, amber));
             button->onClick = [this, i] { reverbType.setValueAsCompleteGesture ((float) i); };
             button->setBounds (column (i) - 48, 251, 96, 45);
             addAndMakeVisible (button);
@@ -847,7 +851,7 @@ private:
     Knob* delayTime = nullptr;
     Knob* tempo = nullptr;
     LampButton playButton { "PLAY" }, triggerButton { "TRIGGER" }, holdButton { "HOLD" },
-               sequencerButton { "SEQ" }, effectsButton { "FX" }, freezeButton { "FREEZE" },
+               sequencerButton { "SEQ" }, effectsButton { "FX" }, freezeButton { "FREEZE", true, amber },
                octaveUp { "+", false }, octaveDown { "-", false };
     juce::ParameterAttachment reverbType { processor.parameter (tandemFxBase + TANDEM_FX_REVERB_TYPE), [this] (float v)
     {
