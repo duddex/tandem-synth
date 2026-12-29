@@ -100,6 +100,25 @@ octaves. The Android keyboard shows as many keys as fit at a comfortable width
 half to five octaves, C to C, or F to C on big tablets. Plugins also take the
 host's MIDI.
 
+### Scales
+
+The **SCALE** button, left of the keyboard, snaps both **FREQUENCY** knobs and
+the sequencer steps to a scale starting on C. Each press moves to the next one.
+
+| Button | Notes |
+|---|---|
+| **OFF** | Any pitch |
+| **CHROM** | All twelve notes, in equal temperament |
+| **MAJOR** | The major scale, in equal temperament |
+| **PURE** | All twelve notes, in just intonation (simple frequency ratios above C) |
+| **PURE MAJ** | The major scale, in just intonation |
+
+- The knob readouts show the pitch you hear. Knobs and steps keep their
+  settings, so **OFF** brings them back.
+- A step snaps as a whole: the knob's pitch plus the step's offset.
+- Keys and MIDI notes then move the result in equal semitones.
+- The drift still applies, so pure intervals move a little.
+
 ### Oscillator drift
 
 The two oscillators are never exactly in tune, as on analog hardware. Each one

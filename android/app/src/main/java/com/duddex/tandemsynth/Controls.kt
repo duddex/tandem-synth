@@ -220,6 +220,7 @@ fun PushButton(
     textSize: Float = 14f,
     description: String = text,
     narrow: Boolean = false,
+    caption: String? = null,
     onRelease: () -> Unit = {},
     onPress: () -> Unit,
 ) {
@@ -261,10 +262,13 @@ fun PushButton(
                 drawLamp(Offset((if (narrow) 9 else 18).dp.toPx(), top.y + face.height / 2), 9.dp.toPx(), lamp || down, lampColor)
             }
         }
-        Label(
-            text, textSize, fonts.condensed,
-            Modifier.padding(start = if (lamp == null) 0.dp else if (narrow) 12.dp else 16.dp, bottom = 3.dp),
-            color = Ink, weight = FontWeight.Bold, spacing = if (narrow) 0.4f else 1.6f,
-        )
+        val start = if (lamp == null) 0.dp else if (narrow) 12.dp else 16.dp
+        Column(Modifier.padding(start = start, bottom = 3.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+            if (caption != null) Label(caption, 8f, fonts.condensed, color = Ink, spacing = 0.4f)
+            Label(
+                text, textSize, fonts.condensed,
+                color = Ink, weight = FontWeight.Bold, spacing = if (narrow || caption != null) 0.4f else 1.6f,
+            )
+        }
     }
 }

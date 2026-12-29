@@ -129,6 +129,49 @@ static void test_drift(void)
     CHECK(apart > 1.0 && apart < 3.0, "apart by %.2f cents", apart);
 }
 
+static int near_hz(double hz, double expected)
+{
+    return fabs(hz / expected - 1.0) < 1e-4;
+}
+
+static void test_scales(void)
+{
+    const double c = 261.6256;
+    const float e_flat_plus = (float)(c * pow(2.0, 3.2 / 12.0));
+    tandem_synth *s;
+    int scale;
+
+    CHECK(near_hz(tandem_quantize(TANDEM_SCALE_OFF, e_flat_plus, 0), e_flat_plus), "off leaves the knob");
+    CHECK(near_hz(tandem_quantize(TANDEM_SCALE_OFF, (float)c, 12), 2 * c), "off moves by semitones");
+    CHECK(near_hz(tandem_quantize(TANDEM_SCALE_CHROMATIC, e_flat_plus, 0), c * pow(2.0, 3.0 / 12.0)), "chromatic");
+    CHECK(near_hz(tandem_quantize(TANDEM_SCALE_MAJOR, e_flat_plus, 0), c * pow(2.0, 4.0 / 12.0)), "major");
+    CHECK(near_hz(tandem_quantize(TANDEM_SCALE_PURE, e_flat_plus, 0), c * 6 / 5), "pure minor third");
+    CHECK(near_hz(tandem_quantize(TANDEM_SCALE_PURE_MAJOR, e_flat_plus, 0), c * 5 / 4), "pure major third");
+    CHECK(near_hz(tandem_quantize(TANDEM_SCALE_PURE, (float)c, 7), c * 3 / 2), "pure fifth");
+    CHECK(near_hz(tandem_quantize(TANDEM_SCALE_PURE, (float)c, -5), c * 3 / 4), "below C");
+    for (scale = TANDEM_SCALE_CHROMATIC; scale < TANDEM_SCALE_COUNT; ++scale) {
+        CHECK(near_hz(tandem_quantize(scale, (float)c, 0), c), "C stays C in scale %d", scale);
+        CHECK(near_hz(tandem_quantize(scale, (float)(c * 1.999), 0), 2 * c), "just under C in scale %d", scale);
+    }
+
+    /* A step snaps the knob and its offset together; a key then moves freely. */
+    s = plain_synth();
+    tandem_set_param(s, TANDEM_SCALE, TANDEM_SCALE_PURE);
+    tandem_reset(s);
+    tandem_set_hold(s, 1);
+    tandem_step_on(s, TANDEM_REFERENCE_NOTE, 7);
+    render(s, buf, N);
+    CHECK(fabs(measure_hz(buf, N, SR) - c * 1.5) < 1.0, "pure fifth step: %f Hz", measure_hz(buf, N, SR));
+    tandem_note_on(s, TANDEM_REFERENCE_NOTE + 12);
+    render(s, buf, N);
+    CHECK(fabs(measure_hz(buf, N, SR) - c * 2) < 1.5, "a key forgets the step: %f Hz", measure_hz(buf, N, SR));
+    tandem_set_param(s, TANDEM_SCALE, TANDEM_SCALE_OFF);
+    tandem_step_on(s, TANDEM_REFERENCE_NOTE, 7);
+    render(s, buf, N);
+    CHECK(fabs(measure_hz(buf, N, SR) - c * pow(2.0, 7.0 / 12.0)) < 1.0, "step unsnapped: %f Hz", measure_hz(buf, N, SR));
+    tandem_destroy(s);
+}
+
 static void test_aliasing(void)
 {
     const double f0 = 2793.83;
@@ -464,6 +507,7 @@ int main(void)
     test_gate();
     test_pitch();
     test_drift();
+    test_scales();
     test_waves();
     test_aliasing();
     test_filter();

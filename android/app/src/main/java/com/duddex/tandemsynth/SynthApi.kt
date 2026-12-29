@@ -18,31 +18,33 @@ object Param {
     const val VCA_ATTACK = 13
     const val VCA_DECAY = 14
     const val VOLUME = 15
+    const val SCALE = 16
 
-    const val DELAY_TIME = 16
-    const val DELAY_REPEATS = 17
-    const val DELAY_WOW = 18
-    const val DELAY_MIX = 19
-    const val REVERB_DECAY = 20
-    const val REVERB_TONE = 21
-    const val REVERB_MIX = 22
-    const val DELAY_SYNC = 23
+    const val DELAY_TIME = 17
+    const val DELAY_REPEATS = 18
+    const val DELAY_WOW = 19
+    const val DELAY_MIX = 20
+    const val REVERB_DECAY = 21
+    const val REVERB_TONE = 22
+    const val REVERB_MIX = 23
+    const val DELAY_SYNC = 24
 
-    const val REVERB_TYPE = 24
-    const val REVERB_PREDELAY = 25
-    const val REVERB_MOD = 26
-    const val REVERB_FREEZE = 27
+    const val REVERB_TYPE = 25
+    const val REVERB_PREDELAY = 26
+    const val REVERB_MOD = 27
+    const val REVERB_FREEZE = 28
 
-    const val TEMPO = 28
-    const val STEP_RATE = 29
-    const val LOOP_LENGTH = 30
-    const val COUNT = 31
+    const val TEMPO = 29
+    const val STEP_RATE = 30
+    const val LOOP_LENGTH = 31
+    const val COUNT = 32
 }
 
 const val SEQ_STEPS = 16
 const val SEQ_MAX_OFFSET = 24
 
 const val WAVE_PWM = 2
+const val SCALE_COUNT = 5
 
 /** What the user interface needs from the sound engine. */
 interface SynthApi {
@@ -58,6 +60,9 @@ interface SynthApi {
     fun seqPosition(): Int
     /** The note the step offsets count from; keys move it while playing. */
     fun seqRoot(): Int
+
+    /** The pitch heard for an oscillator knob at [hz] in the given scale. */
+    fun quantize(scale: Int, hz: Float): Float
 
     /** The parameter a MIDI controller number sets, or -1. */
     fun ccParam(controller: Int): Int

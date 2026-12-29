@@ -286,6 +286,30 @@ private:
 
 //==============================================================================
 // One sequencer step: click to switch it on or off, drag up or down for its pitch.
+// Names the scale in use. Each press moves to the next one.
+class ScaleButton final : public juce::Button
+{
+public:
+    ScaleButton() : juce::Button ("Scale") {}
+
+    void paintButton (juce::Graphics& g, bool, bool down) override
+    {
+        auto area = getLocalBounds().toFloat().withTrimmedBottom (3.0f);
+        g.setColour (juce::Colours::black);
+        g.fillRoundedRectangle (area.translated (0, 3), 5.0f);
+        if (down)
+            area.translate (0, 2);
+        g.setColour (cream);
+        g.fillRoundedRectangle (area, 5.0f);
+        g.setColour (juce::Colours::black);
+        g.drawRoundedRectangle (area.reduced (1), 5.0f, 2.0f);
+        area.reduce (0, 6.0f);
+        drawText (g, "SCALE", condensed (11.0f, false, 0.08f), ink, area.removeFromTop (area.getHeight() * 0.45f));
+        drawText (g, getButtonText(), condensed (13.0f, true, 0.02f), ink, area);
+    }
+};
+
+//==============================================================================
 class StepCell final : public juce::Component
 {
 public:
@@ -524,6 +548,7 @@ public:
             const int base = v == 0 ? TANDEM_VCO1_FREQ : TANDEM_VCO2_FREQ;
             const int centre = v == 0 ? 191 : 351;
             auto& frequency = addKnob (base + (TANDEM_VCO1_FREQ - TANDEM_VCO1_FREQ), "FREQUENCY", 100);
+            frequencies[v] = &frequency;
             auto& level = addKnob (base + (TANDEM_VCO1_LEVEL - TANDEM_VCO1_FREQ), "LEVEL", 78);
             auto& divide = addKnob (base + (TANDEM_VCO1_PWM_DIVIDE - TANDEM_VCO1_FREQ),
                                     juce::String::fromUTF8 ("PWM \xc3\xb7"), 78);
@@ -573,8 +598,19 @@ public:
         octaveDown.setTitle ("Octave down");
         octaveUp.onClick = [this] { processor.setOctave (processor.getOctave() + 1); refresh(); };
         octaveDown.onClick = [this] { processor.setOctave (processor.getOctave() - 1); refresh(); };
-        octaveUp.setBounds (32, panelHeight + 44, 48, 46);
-        octaveDown.setBounds (32, panelHeight + 126, 48, 46);
+        octaveUp.setBounds (32, panelHeight + 24, 48, 46);
+        octaveDown.setBounds (32, panelHeight + 100, 48, 46);
+        scaleButton.setBounds (28, panelHeight + 158, 56, 48);
+        scaleButton.onClick = [this]
+        {
+            const int next = (juce::roundToInt (value (TANDEM_SCALE)) + 1) % TANDEM_SCALE_COUNT;
+            auto& parameter = processor.parameter (TANDEM_SCALE);
+            parameter.beginChangeGesture();
+            parameter.setValueNotifyingHost (parameter.convertTo0to1 ((float) next));
+            parameter.endChangeGesture();
+            refresh();
+        };
+        addAndMakeVisible (scaleButton);
         addAndMakeVisible (octaveUp);
         addAndMakeVisible (octaveDown);
 
@@ -649,7 +685,7 @@ public:
 
         const int shift = processor.getOctave();
         drawText (g, "OCT " + juce::String (shift > 0 ? "+" : "") + juce::String (shift), condensed (13.0f), cream,
-                  { 28, (float) panelHeight + 98, 56, 20 });
+                  { 28, (float) panelHeight + 75, 56, 20 });
     }
 
 private:
@@ -744,6 +780,17 @@ private:
                                           || value (tandemFxBase + TANDEM_FX_REVERB_MIX) > 0.0f,
                                       juce::dontSendNotification);
 
+        const int scale = juce::roundToInt (value (TANDEM_SCALE));
+        scaleButton.setButtonText (tandemFormat (TANDEM_SCALE, (float) scale).toUpperCase());
+        // With a scale on, the readouts show the pitches that are heard.
+        for (int v = 0; v < 2; ++v)
+        {
+            const int index = v == 0 ? TANDEM_VCO1_FREQ : TANDEM_VCO2_FREQ;
+            frequencies[v]->setReadout (scale == TANDEM_SCALE_OFF
+                                            ? juce::String()
+                                            : tandemFormat (index, tandem_quantize (scale, value (index), 0)));
+        }
+
         // A synced delay takes its time from the sequencer's tempo.
         const bool synced = value (tandemFxBase + TANDEM_FX_DELAY_SYNC) >= 0.5f;
         delayTime->setDimmed (synced);
@@ -770,7 +817,7 @@ private:
         {
             shownOctave = processor.getOctave();
             keyboard.setOctave (shownOctave);
-            repaint (28, panelHeight + 98, 56, 20);
+            repaint (28, panelHeight + 75, 56, 20);
         }
     }
 
@@ -849,6 +896,8 @@ private:
     juce::OwnedArray<StepCell> steps;
     juce::Array<juce::Component*> pages[3];
     Knob* delayTime = nullptr;
+    Knob* frequencies[2] {};
+    ScaleButton scaleButton;
     Knob* tempo = nullptr;
     LampButton playButton { "PLAY" }, triggerButton { "TRIGGER" }, holdButton { "HOLD" },
                sequencerButton { "SEQ" }, effectsButton { "FX" }, freezeButton { "FREEZE", true, amber },

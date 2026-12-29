@@ -50,6 +50,7 @@ private class FakeSynth : SynthApi {
     override fun setHold(hold: Boolean) { held = hold }
     override fun setGate(open: Boolean) { gateOpen = open }
     override fun setPlaying(playing: Boolean) { running = playing }
+    override fun quantize(scale: Int, hz: Float) = if (scale == 0) hz else 440f
     override fun setStep(step: Int, offset: Int, on: Boolean) { steps[step] = Step(offset, on) }
     override fun seqPosition() = position
     override fun seqRoot() = 48
@@ -240,7 +241,7 @@ class TandemScreenTest {
         val keys = node("Keyboard").fetchSemanticsNode().boundsInRoot
         assertEquals(screen.right, keys.right, 1.5f)
         assertEquals(screen.bottom, keys.bottom, 1.5f)
-        for (name in listOf("Octave down", "param ${Param.VCO1_FREQ}", "param ${Param.VCA_DECAY}", "param ${Param.VOLUME}", "Effects page")) {
+        for (name in listOf("Octave down", "param ${Param.VCO1_FREQ}", "param ${Param.VCA_DECAY}", "param ${Param.VOLUME}", "Effects page", "Scale")) {
             val b = node(name).fetchSemanticsNode().boundsInRoot
             assertTrue("$name $b in $screen", b.left >= 0 && b.top >= 0 && b.right <= screen.right && b.bottom <= screen.bottom)
         }
@@ -260,6 +261,14 @@ class TandemScreenTest {
     @Test
     @Config(sdk = [35], qualifiers = "w1024dp-h768dp-land-mdpi")
     fun fillsATablet() = assertFillsScreen()
+
+    @Test
+    fun scaleButtonCyclesThroughTheScales() {
+        repeat(4) { node("Scale").performTouchInput { click(); advanceEventTime(500) } }
+        compose.runOnIdle { assertEquals(4f, synth.values[Param.SCALE]) }
+        node("Scale").performTouchInput { click() }
+        compose.runOnIdle { assertEquals(0f, synth.values[Param.SCALE]) }
+    }
 
     @Test
     fun waveSwitch() {

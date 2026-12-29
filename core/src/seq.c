@@ -167,7 +167,7 @@ static void next_step(tandem_seq *seq, tandem_synth *synth)
     note = seq->root + seq->offset[seq->position];
     while (note < 0) note += 12;
     while (note > 127) note -= 12;
-    tandem_note_on(synth, note);
+    tandem_step_on(synth, seq->root, note - seq->root);
 }
 
 void tandem_seq_render(tandem_seq *seq, tandem_synth *synth, float *out, int frames)

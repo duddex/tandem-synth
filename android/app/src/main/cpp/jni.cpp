@@ -48,6 +48,8 @@ JNI(jint, seqRoot)(JNIEnv *, jobject) { return engine().seqRoot(); }
 JNI(void, setBufferBursts)(JNIEnv *, jobject, jint bursts) { engine().setBufferBursts(bursts); }
 JNI(jstring, streamInfo)(JNIEnv *env, jobject) { return env->NewStringUTF(engine().streamInfo().c_str()); }
 
+JNI(jfloat, quantize)(JNIEnv *, jobject, jint scale, jfloat hz) { return tandem_quantize(scale, hz, 0); }
+
 // MIDI control changes, by the core's table.
 JNI(jint, ccParam)(JNIEnv *, jobject, jint controller) { return tandem_cc_param(controller); }
 JNI(jfloat, ccValue)(JNIEnv *, jobject, jint p, jint setting) { return tandem_cc_value(p, setting); }

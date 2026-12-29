@@ -39,6 +39,7 @@ struct tandem_synth {
     double target[S_COUNT];
     double smooth_coef;
     double note_ratio;
+    int step; /* semitones a sequencer step adds to the knobs */
     td_osc osc[2];
     td_ladder ladder;
     td_env vcf_env;
@@ -162,6 +163,7 @@ void tandem_reset(tandem_synth *s)
     td_env_reset(&s->vcf_env);
     td_env_reset(&s->vca_env);
     s->hold = s->gate = 0;
+    s->step = 0;
     s->dc_in = s->dc_out = 0.0;
 }
 
@@ -198,7 +200,16 @@ void tandem_note_on(tandem_synth *s, int midi_note)
     if (midi_note < 0 || midi_note > 127)
         return;
     s->note_ratio = pow(2.0, (midi_note - TANDEM_REFERENCE_NOTE) / 12.0);
+    s->step = 0;
     tandem_trigger(s);
+}
+
+void tandem_step_on(tandem_synth *s, int root_note, int offset)
+{
+    if (root_note < 0 || root_note > 127)
+        return;
+    tandem_note_on(s, root_note);
+    s->step = offset;
 }
 
 static void update_hold(tandem_synth *s)
@@ -234,7 +245,15 @@ void tandem_process(tandem_synth *s, float *out, int frames)
     const int wave2 = (int)s->param[TANDEM_VCO2_WAVE];
     const int divide1 = (int)s->param[TANDEM_VCO1_PWM_DIVIDE];
     const int divide2 = (int)s->param[TANDEM_VCO2_PWM_DIVIDE];
+    const int scale = (int)s->param[TANDEM_SCALE];
+    const double step_octaves = s->step / 12.0;
+    double snapped[2] = { 0.0, 0.0 }; /* log2(Hz), used while a scale is on */
     int n, i;
+
+    if (scale != TANDEM_SCALE_OFF) {
+        snapped[0] = log2(tandem_quantize(scale, s->param[TANDEM_VCO1_FREQ], s->step));
+        snapped[1] = log2(tandem_quantize(scale, s->param[TANDEM_VCO2_FREQ], s->step));
+    }
 
     for (n = 0; n < frames; ++n) {
         double dt1, dt2, y[4] = { 0.0, 0.0, 0.0, 0.0 };
@@ -242,8 +261,8 @@ void tandem_process(tandem_synth *s, float *out, int frames)
         for (i = 0; i < S_COUNT; ++i)
             s->smooth[i] += (s->target[i] - s->smooth[i]) * s->smooth_coef;
 
-        dt1 = pow(2.0, s->smooth[S_FREQ1] + drift_next(s, &s->drift[0])) * s->note_ratio / internal_rate;
-        dt2 = pow(2.0, s->smooth[S_FREQ2] + drift_next(s, &s->drift[1])) * s->note_ratio / internal_rate;
+        dt1 = pow(2.0, (scale ? snapped[0] : s->smooth[S_FREQ1] + step_octaves) + drift_next(s, &s->drift[0])) * s->note_ratio / internal_rate;
+        dt2 = pow(2.0, (scale ? snapped[1] : s->smooth[S_FREQ2] + step_octaves) + drift_next(s, &s->drift[1])) * s->note_ratio / internal_rate;
         if (dt1 > 0.45) dt1 = 0.45;
         if (dt2 > 0.45) dt2 = 0.45;
 

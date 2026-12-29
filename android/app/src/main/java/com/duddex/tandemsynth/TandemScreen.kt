@@ -178,20 +178,27 @@ private fun Board(state: SynthState, fonts: Fonts, board: BoardSize, keyboard: K
             ) { show(Page.EFFECTS) }
         }
 
-        // The octave buttons sit centred beside the keys, which reach the edges.
-        val octaveTop = board.keysTop + (board.height - board.keysTop - 122) / 2
-        PushButton("+", Modifier.at(8f, octaveTop).size(48.dp, 46.dp), fonts, textSize = 24f, description = "Octave up") {
+        // The octave and scale buttons sit centred beside the keys, which reach the edges.
+        val octaveTop = board.keysTop + (board.height - board.keysTop - 134) / 2
+        PushButton("+", Modifier.at(8f, octaveTop).size(48.dp, 38.dp), fonts, textSize = 22f, description = "Octave up") {
             state.octave += 1
         }
         val shift = state.octave
         Label(
             "OCT ${if (shift > 0) "+$shift" else shift.toString()}", 12f, fonts.condensed,
-            Modifier.at(2f, octaveTop + 54).width(60.dp),
+            Modifier.at(2f, octaveTop + 41).width(60.dp),
         )
         PushButton(
-            "−", Modifier.at(8f, octaveTop + 76).size(48.dp, 46.dp), fonts,
-            textSize = 24f, description = "Octave down",
+            "−", Modifier.at(8f, octaveTop + 58).size(48.dp, 38.dp), fonts,
+            textSize = 22f, description = "Octave down",
         ) { state.octave -= 1 }
+        // Each press moves to the next scale.
+        val scale = state.value(Param.SCALE).toInt()
+        PushButton(
+            state.synth.format(Param.SCALE, scale.toFloat()).uppercase(),
+            Modifier.at(6f, octaveTop + 96 + 4).size(52.dp, 38.dp), fonts,
+            textSize = 10.5f, description = "Scale", caption = "SCALE",
+        ) { state.set(Param.SCALE, ((scale + 1) % SCALE_COUNT).toFloat()) }
         val keys = board.keysTop + 7
         Keyboard(state, keyboard, Modifier.at(KEYS_LEFT.toFloat(), keys).size((board.width - KEYS_LEFT).dp, (board.height - keys).dp))
     }
@@ -214,7 +221,10 @@ private fun Oscillator(state: SynthState, fonts: Fonts, number: Int, base: Int, 
     val divide = base + (Param.VCO1_PWM_DIVIDE - Param.VCO1_FREQ)
 
     RowName("VCO $number", centreY, fonts)
-    Knob(state, base, "FREQUENCY", 62, 70, fonts, Modifier.centredAt(101, centreY - 45, 70))
+    // With a scale on, the readout shows the pitch that is heard.
+    val scale = state.value(Param.SCALE).toInt()
+    val heard = if (scale == 0) null else state.synth.format(base, state.synth.quantize(scale, state.value(base)))
+    Knob(state, base, "FREQUENCY", 62, 70, fonts, Modifier.centredAt(101, centreY - 45, 70), readoutOverride = heard)
     WaveSwitch(state, wave, fonts, Modifier.at(141, centreY - 26))
     Knob(state, level, "LEVEL", 52, 58, fonts, Modifier.centredAt(297, centreY - 40, 58))
     Knob(

@@ -36,6 +36,7 @@ typedef enum tandem_param {
     TANDEM_VCA_ATTACK,
     TANDEM_VCA_DECAY,
     TANDEM_VOLUME,
+    TANDEM_SCALE, /* tandem_scale */
     TANDEM_PARAM_COUNT
 } tandem_param;
 
@@ -44,6 +45,17 @@ typedef enum tandem_wave {
     TANDEM_WAVE_PULSE,
     TANDEM_WAVE_PWM
 } tandem_wave;
+
+/* What the oscillator knobs and the sequencer steps snap to. Scales start on C:
+ * in equal temperament, or in just intonation (simple ratios above C). */
+typedef enum tandem_scale {
+    TANDEM_SCALE_OFF,
+    TANDEM_SCALE_CHROMATIC,
+    TANDEM_SCALE_MAJOR,
+    TANDEM_SCALE_PURE,
+    TANDEM_SCALE_PURE_MAJOR,
+    TANDEM_SCALE_COUNT
+} tandem_scale;
 
 typedef enum tandem_curve {
     TANDEM_CURVE_LINEAR,
@@ -68,6 +80,10 @@ float tandem_param_from_normalised(int param, float normalised);
 /* Writes the panel readout for a value, such as "1.20 kHz". */
 void tandem_param_format(int param, float value, char *text, size_t size);
 
+/* The pitch heard for an oscillator knob at hz, moved by a number of semitones
+ * and snapped to the scale. With the scale off it only moves. */
+float tandem_quantize(int scale, float hz, int semitones);
+
 /* MIDI control changes. The parameter a controller number sets, or -1, and the
  * value its 7-bit setting stands for: the knob's curve, with 64 as the centre
  * of the filter envelope amount. */
@@ -88,6 +104,10 @@ float tandem_get_param(const tandem_synth *synth, int param);
 /* Sets the pitch and triggers both envelopes. A trigger alone runs attack then
  * decay; the gate below is what sustains a note. */
 void tandem_note_on(tandem_synth *synth, int midi_note);
+/* A sequencer step: a note on at the root, its pitch moved by the offset. The
+ * scale, if one is on, snaps knob and offset together, before the root moves the
+ * result. */
+void tandem_step_on(tandem_synth *synth, int root_note, int offset);
 /* Triggers both envelopes at the current pitch. */
 void tandem_trigger(tandem_synth *synth);
 /* While held, both envelopes rise to full level and stay there. */
