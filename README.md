@@ -36,9 +36,28 @@ older than what this page describes; to get the latest, build it yourself (see
 
 The **FX** button swaps the oscillators for a tape delay (sync, time, repeats,
 wow, mix) into a stereo reverb. Both mixes start at zero, which leaves the
-synth's sound unchanged. Repeats above about 90 % build up on
-their own. Changing the time glides like a tape machine. With sync at anything
-but Free, the delay follows the sequencer's tempo (dotted eighth by default).
+synth's sound unchanged.
+
+### Delay
+
+| Control | What it does |
+|---|---|
+| **SYNC** | **Free**, or a note value that follows the tempo (dotted eighth by default) |
+| **TIME** | Time between echoes, when **SYNC** is on **Free**; dimmed otherwise |
+| **REPEATS** | How much of each echo is fed back; above about 90 % they build up on their own |
+| **WOW** | Unsteadiness in the pitch of the echoes, as from a worn tape machine |
+| **MIX** | How loud the echoes are |
+
+**Wow** is a tape term. A tape machine's motor and rollers never run perfectly
+evenly, so the tape speeds up and slows down a little, and the pitch of what it
+plays wavers. Slow wavering is called wow, fast wavering flutter. The **WOW**
+knob adds both: a slow swell about every 1.7 seconds and a faint quiver about
+six times a second. It affects only the echoes, never the dry sound, and each
+repeat picks up more of it. At 0 the echoes keep a steady pitch.
+
+The echoes also lose some highs and lows with every repeat, so they get duller
+and thinner as they fade. Changing the time glides the pitch, like changing the
+speed of a tape machine.
 
 ### Reverb
 
@@ -184,6 +203,11 @@ restarts, so a slow device may crackle briefly at first.
 Android 8.0 and older cannot count dropouts. There Auto uses a fixed ×4, and
 SETUP says that dropouts are not counted.
 
+## License
+
+GNU Affero General Public License v3.0 (see `LICENSE`), matching the open-source
+option of JUCE.
+
 ## Layout
 
 | Folder | Contents |
@@ -195,11 +219,6 @@ SETUP says that dropouts are not counted.
 | `tools/` | Renders a demo of the sound engine to a WAV file |
 | `docs/` | Screenshots |
 | `assets/` | Fonts (SIL Open Font License) and the desktop icon |
-
-## License
-
-GNU Affero General Public License v3.0 (see `LICENSE`), matching the open-source
-option of JUCE.
 
 ## Build the desktop app and plugins
 
