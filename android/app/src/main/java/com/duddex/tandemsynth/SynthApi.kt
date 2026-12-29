@@ -44,7 +44,7 @@ const val SEQ_STEPS = 16
 const val SEQ_MAX_OFFSET = 24
 
 const val WAVE_PWM = 2
-const val SCALE_COUNT = 5
+const val SCALE_COUNT = 7
 
 /** What the user interface needs from the sound engine. */
 interface SynthApi {

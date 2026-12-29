@@ -264,8 +264,8 @@ class TandemScreenTest {
 
     @Test
     fun scaleButtonCyclesThroughTheScales() {
-        repeat(4) { node("Scale").performTouchInput { click(); advanceEventTime(500) } }
-        compose.runOnIdle { assertEquals(4f, synth.values[Param.SCALE]) }
+        repeat(6) { node("Scale").performTouchInput { click(); advanceEventTime(500) } }
+        compose.runOnIdle { assertEquals(6f, synth.values[Param.SCALE]) }
         node("Scale").performTouchInput { click() }
         compose.runOnIdle { assertEquals(0f, synth.values[Param.SCALE]) }
     }

@@ -52,8 +52,10 @@ typedef enum tandem_scale {
     TANDEM_SCALE_OFF,
     TANDEM_SCALE_CHROMATIC,
     TANDEM_SCALE_MAJOR,
+    TANDEM_SCALE_MINOR, /* natural minor */
     TANDEM_SCALE_PURE,
     TANDEM_SCALE_PURE_MAJOR,
+    TANDEM_SCALE_PURE_MINOR,
     TANDEM_SCALE_COUNT
 } tandem_scale;
 

@@ -103,15 +103,34 @@ host's MIDI.
 ### Scales
 
 The **SCALE** button, left of the keyboard, snaps both **FREQUENCY** knobs and
-the sequencer steps to a scale starting on C. Each press moves to the next one.
+the sequencer steps to a scale starting on C. Each press moves to the next mode,
+and after the last one back to **OFF**.
 
-| Button | Notes |
-|---|---|
-| **OFF** | Any pitch |
-| **CHROM** | All twelve notes, in equal temperament |
-| **MAJOR** | The major scale, in equal temperament |
-| **PURE** | All twelve notes, in just intonation (simple frequency ratios above C) |
-| **PURE MAJ** | The major scale, in just intonation |
+| Button | Notes it allows | Tuning |
+|---|---|---|
+| **OFF** | Any pitch | |
+| **CHROM** | All twelve notes | Equal temperament |
+| **MAJOR** | C D E F G A B | Equal temperament |
+| **MINOR** | C D E♭ F G A♭ B♭ (natural minor) | Equal temperament |
+| **PURE** | All twelve notes | Just intonation |
+| **PURE MAJ** | C D E F G A B | Just intonation |
+| **PURE MIN** | C D E♭ F G A♭ B♭ | Just intonation |
+
+**Equal temperament** divides the octave into twelve equal steps, as on a piano.
+Every key sounds the same, but apart from the octave no interval is quite pure.
+
+**Just intonation** tunes each note to a simple frequency ratio above C:
+
+| C | D♭ | D | E♭ | E | F | F♯ | G | A♭ | A | B♭ | B |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| 1 | 16/15 | 9/8 | 6/5 | 5/4 | 4/3 | 45/32 | 3/2 | 8/5 | 5/3 | 9/5 | 15/8 |
+
+Intervals against C then sound calm, with little beating. Some intervals between
+other notes are noticeably off; D to A is one.
+
+**Which to choose:** **OFF** for free tuning and effects, **CHROM** to play in
+tune with other instruments, **MAJOR** or **MINOR** so that any knob or step
+position fits the key, and the **PURE** modes for drones and chords on C.
 
 - The knob readouts show the pitch you hear. Knobs and steps keep their
   settings, so **OFF** brings them back.

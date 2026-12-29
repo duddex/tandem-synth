@@ -148,6 +148,11 @@ static void test_scales(void)
     CHECK(near_hz(tandem_quantize(TANDEM_SCALE_PURE, e_flat_plus, 0), c * 6 / 5), "pure minor third");
     CHECK(near_hz(tandem_quantize(TANDEM_SCALE_PURE_MAJOR, e_flat_plus, 0), c * 5 / 4), "pure major third");
     CHECK(near_hz(tandem_quantize(TANDEM_SCALE_PURE, (float)c, 7), c * 3 / 2), "pure fifth");
+    CHECK(near_hz(tandem_quantize(TANDEM_SCALE_MINOR, (float)c, 4), c * pow(2.0, 3.0 / 12.0)) ||
+          near_hz(tandem_quantize(TANDEM_SCALE_MINOR, (float)c, 4), c * pow(2.0, 5.0 / 12.0)), "no major third in minor");
+    CHECK(near_hz(tandem_quantize(TANDEM_SCALE_MINOR, e_flat_plus, 0), c * pow(2.0, 3.0 / 12.0)), "minor third");
+    CHECK(near_hz(tandem_quantize(TANDEM_SCALE_PURE_MINOR, e_flat_plus, 0), c * 6 / 5), "pure minor scale");
+    CHECK(near_hz(tandem_quantize(TANDEM_SCALE_PURE_MINOR, (float)c, 8), c * 8 / 5), "pure minor sixth");
     CHECK(near_hz(tandem_quantize(TANDEM_SCALE_PURE, (float)c, -5), c * 3 / 4), "below C");
     for (scale = TANDEM_SCALE_CHROMATIC; scale < TANDEM_SCALE_COUNT; ++scale) {
         CHECK(near_hz(tandem_quantize(scale, (float)c, 0), c), "C stays C in scale %d", scale);

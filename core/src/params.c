@@ -101,12 +101,14 @@ static double snap(int scale, double semitones)
 {
     static const int chromatic[] = { 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12 };
     static const int major[] = { 0, 2, 4, 5, 7, 9, 11, 12 };
+    static const int minor[] = { 0, 2, 3, 5, 7, 8, 10, 12 };
     /* The just ratio of each of the twelve notes, five-limit. */
     static const double ratio[] = { 1.0, 16.0 / 15, 9.0 / 8, 6.0 / 5, 5.0 / 4, 4.0 / 3, 45.0 / 32,
                                     3.0 / 2, 8.0 / 5, 5.0 / 3, 9.0 / 5, 15.0 / 8, 2.0 };
     const int is_major = scale == TANDEM_SCALE_MAJOR || scale == TANDEM_SCALE_PURE_MAJOR;
-    const int *degrees = is_major ? major : chromatic;
-    const int count = is_major ? 8 : 13;
+    const int is_minor = scale == TANDEM_SCALE_MINOR || scale == TANDEM_SCALE_PURE_MINOR;
+    const int *degrees = is_major ? major : is_minor ? minor : chromatic;
+    const int count = is_major || is_minor ? 8 : 13;
     const double octave = floor(semitones / 12.0);
     const double within = semitones - 12.0 * octave;
     int i, best = degrees[0];
@@ -114,7 +116,7 @@ static double snap(int scale, double semitones)
     for (i = 1; i < count; ++i)
         if (fabs(within - degrees[i]) < fabs(within - best))
             best = degrees[i];
-    if (scale == TANDEM_SCALE_PURE || scale == TANDEM_SCALE_PURE_MAJOR)
+    if (scale >= TANDEM_SCALE_PURE) /* the just scales come last */
         return 12.0 * (octave + log(ratio[best]) / log(2.0));
     return 12.0 * octave + best;
 }
@@ -177,7 +179,7 @@ void tandem_param_format(int param, float value, char *text, size_t size)
         break;
     }
     case TANDEM_SCALE: {
-        static const char *const scales[] = { "Off", "Chrom", "Major", "Pure", "Pure Maj" };
+        static const char *const scales[] = { "Off", "Chrom", "Major", "Minor", "Pure", "Pure Maj", "Pure Min" };
         snprintf(text, size, "%s", scales[(int)(value + 0.5f)]);
         break;
     }
