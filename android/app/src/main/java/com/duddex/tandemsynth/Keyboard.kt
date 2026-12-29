@@ -33,7 +33,7 @@ private data class Touch(val pointer: PointerId)
 
 private const val TABLET_MIN_SIDE_DP = 600
 /** The narrowest white key. Tablets have the room for keys that are easier to hit. */
-private const val PHONE_KEY_DP = 38
+private const val PHONE_KEY_DP = 40
 private const val TABLET_KEY_DP = 52
 
 fun isTablet(widthDp: Float, heightDp: Float): Boolean = minOf(widthDp, heightDp) >= TABLET_MIN_SIDE_DP

@@ -30,12 +30,12 @@ class KeyboardTest {
     fun aKeyboardForEachWidth() {
         fun keys(widthDp: Int, tablet: Boolean) = keyboardFor(widthDp.toFloat(), tablet).let { it.lowNote to it.keys }
         assertEquals(60 to 13, keys(300, false))
-        assertEquals(48 to 18, keys(11 * 38, false))
-        assertEquals(48 to 18, keys(15 * 38 - 1, false))
-        assertEquals(48 to 25, keys(15 * 38, false))
-        assertEquals(36 to 37, keys(22 * 38, false))
-        assertEquals(36 to 49, keys(29 * 38, false))
-        assertEquals(24 to 61, keys(60 * 38, false))
+        assertEquals(48 to 18, keys(11 * 40, false))
+        assertEquals(48 to 18, keys(15 * 40 - 1, false))
+        assertEquals(48 to 25, keys(15 * 40, false))
+        assertEquals(36 to 37, keys(22 * 40, false))
+        assertEquals(36 to 49, keys(29 * 40, false))
+        assertEquals(24 to 61, keys(60 * 40, false))
         assertEquals(48 to 25, keys(21 * 52, true))
         assertEquals(41 to 32, keys(22 * 52, true))
         assertEquals(36 to 49, keys(29 * 52, true))

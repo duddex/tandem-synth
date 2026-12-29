@@ -315,16 +315,16 @@ class TandemScreenTest {
 
     @Test
     @Config(sdk = [35], qualifiers = "w640dp-h360dp-land-xhdpi")
-    fun smallPhoneHasTwoOctaves() {
+    fun smallPhoneHasAnOctaveAndAHalf() {
         playOuterKeys()
-        compose.runOnIdle { assertEquals(listOf(48, 72), synth.notes) }
+        compose.runOnIdle { assertEquals(listOf(48, 65), synth.notes) }
     }
 
     @Test
     @Config(sdk = [35], qualifiers = "w932dp-h390dp-land-xhdpi")
-    fun widePhoneHasThreeOctaves() {
+    fun widePhoneHasTwoOctaves() {
         playOuterKeys()
-        compose.runOnIdle { assertEquals(listOf(36, 72), synth.notes) }
+        compose.runOnIdle { assertEquals(listOf(48, 72), synth.notes) }
     }
 
     @Test

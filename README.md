@@ -72,7 +72,7 @@ two **FREQUENCY** knobs (two octaves either side of middle C, 261.6 Hz), and oth
 notes move both oscillators together. The apps and plugins have an on-screen
 keyboard (notes 36-72 on the desktop), which can be shifted by up to two
 octaves. The Android keyboard shows as many keys as fit at a comfortable width
-(at least 38 dp a white key on phones, 52 dp on tablets): from an octave and a
+(at least 40 dp a white key on phones, 52 dp on tablets): from an octave and a
 half to five octaves, C to C, or F to C on big tablets. Plugins also take the
 host's MIDI.
 
