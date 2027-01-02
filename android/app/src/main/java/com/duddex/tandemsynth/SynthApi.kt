@@ -51,7 +51,10 @@ interface SynthApi {
     fun setParam(param: Int, value: Float)
     fun noteOn(note: Int)
     fun trigger()
-    fun setHold(hold: Boolean)
+    fun setLoop(loop: Boolean)
+
+    /** Where the filter (0) or amp (1) envelope stands, 0..1. */
+    fun envelopeLevel(envelope: Int): Float
     /** Open while a key or TRIG is down, which sustains the envelopes. */
     fun setGate(open: Boolean)
     fun setPlaying(playing: Boolean)

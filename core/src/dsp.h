@@ -21,6 +21,7 @@ typedef struct td_env {
     double decay_step;  /* share of the amp decay passed per sample */
     double decay_phase; /* 0..1 through the amp decay */
     int hold;
+    int loop; /* restarts the attack when the decay ends; overrides hold */
 } td_env;
 
 void td_env_reset(td_env *env);
@@ -29,6 +30,7 @@ void td_env_set_times(td_env *env, double attack_seconds, double decay_seconds, 
  * current level. */
 void td_env_trigger(td_env *env);
 void td_env_set_hold(td_env *env, int hold);
+void td_env_set_loop(td_env *env, int loop);
 double td_env_next(td_env *env);
 /* The same, with the amp envelope's decay: see envelope.c. */
 double td_env_next_amp(td_env *env);

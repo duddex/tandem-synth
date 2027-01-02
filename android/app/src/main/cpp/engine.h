@@ -30,7 +30,8 @@ public:
     void setParam(int param, float value);
     void noteOn(int note);
     void trigger();
-    void setHold(bool shouldHold);
+    void setLoop(bool shouldLoop);
+    float envelopeLevel(int envelope) const;
     void setGate(bool open); // a key or TRIG is down
     void setPlaying(bool shouldPlay);
     void setStep(int step, int offset, bool on);
@@ -72,7 +73,8 @@ private:
     std::atomic<bool> autoBuffer{true};
 
     std::array<std::atomic<float>, kParamCount> params;
-    std::atomic<bool> hold{false};
+    std::atomic<bool> loop{false};
+    std::array<std::atomic<float>, 2> envelopes{}; // written by the audio thread
     std::atomic<bool> gate{false};
     std::atomic<bool> playing{false};
     std::array<std::atomic<int>, TANDEM_SEQ_STEPS> steps; // offset * 2 + on

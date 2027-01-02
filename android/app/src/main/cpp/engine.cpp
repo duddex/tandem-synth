@@ -93,6 +93,8 @@ void Engine::destroySoundLocked() {
     tandem_seq_destroy(seq);
     seq = nullptr;
     position.store(-1);
+    for (auto &level : envelopes)
+        level.store(0.0f);
 }
 
 void Engine::applyParams() {
@@ -123,7 +125,7 @@ void Engine::onErrorAfterClose(oboe::AudioStream *closed, oboe::Result error) {
 
 oboe::DataCallbackResult Engine::onAudioReady(oboe::AudioStream *, void *audioData, int32_t numFrames) {
     applyParams();
-    tandem_set_hold(synth, hold.load(std::memory_order_relaxed));
+    tandem_set_loop(synth, loop.load(std::memory_order_relaxed));
     const bool running = playing.load(std::memory_order_relaxed);
     tandem_seq_set_playing(seq, running);
     // While the sequencer runs, keys move its root and do not hold notes.
@@ -149,6 +151,8 @@ oboe::DataCallbackResult Engine::onAudioReady(oboe::AudioStream *, void *audioDa
     if (tuner != nullptr && autoBuffer.load(std::memory_order_relaxed))
         tuner->tune(); // one burst more after each dropout
     position.store(tandem_seq_position(seq), std::memory_order_relaxed);
+    for (int i = 0; i < 2; ++i)
+        envelopes[i].store(tandem_envelope_level(synth, i), std::memory_order_relaxed);
     root.store(tandem_seq_get_root(seq), std::memory_order_relaxed);
     return oboe::DataCallbackResult::Continue;
 }
@@ -174,7 +178,11 @@ void Engine::noteOn(int note) {
 
 void Engine::trigger() { push(kTrigger); }
 
-void Engine::setHold(bool shouldHold) { hold.store(shouldHold); }
+void Engine::setLoop(bool shouldLoop) { loop.store(shouldLoop); }
+
+float Engine::envelopeLevel(int envelope) const {
+    return envelope == 0 || envelope == 1 ? envelopes[envelope].load(std::memory_order_relaxed) : 0.0f;
+}
 
 void Engine::setGate(bool open) { gate.store(open); }
 

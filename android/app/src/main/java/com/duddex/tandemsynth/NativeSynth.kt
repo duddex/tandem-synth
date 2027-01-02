@@ -15,7 +15,8 @@ object NativeSynth : SynthApi {
     external override fun setParam(param: Int, value: Float)
     external override fun noteOn(note: Int)
     external override fun trigger()
-    external override fun setHold(hold: Boolean)
+    external override fun setLoop(loop: Boolean)
+    external override fun envelopeLevel(envelope: Int): Float
     external override fun setGate(open: Boolean)
     external override fun setPlaying(playing: Boolean)
     external override fun setStep(step: Int, offset: Int, on: Boolean)

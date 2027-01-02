@@ -26,8 +26,9 @@ class SynthState(val synth: SynthApi, private val preferences: SharedPreferences
 
     /** Keys and TRIG that are down. */
     val gate = Gate(synth)
-    var hold by mutableStateOf(false)
+    var loop by mutableStateOf(false)
         private set
+    private val envelopeValues = List(2) { mutableFloatStateOf(0f) }
     private var octaveState by mutableIntStateOf(0)
     var octave: Int
         get() = octaveState
@@ -68,8 +69,8 @@ class SynthState(val synth: SynthApi, private val preferences: SharedPreferences
         }
         for (i in 0 until Param.COUNT) synth.setParam(i, values[i].floatValue)
         for (i in 0 until SEQ_STEPS) send(i)
-        // The engine outlives the screen; a new screen starts stopped, Hold off.
-        synth.setHold(false)
+        // The engine outlives the screen; a new screen starts stopped, Loop off.
+        synth.setLoop(false)
         synth.setGate(false)
         synth.setPlaying(false)
         seqRoot = synth.seqRoot()
@@ -85,6 +86,8 @@ class SynthState(val synth: SynthApi, private val preferences: SharedPreferences
     private fun send(index: Int) = step(index).let { synth.setStep(index, it.offset, it.on) }
 
     fun play(start: Boolean) {
+        // LOOP and the sequencer exclude each other: starting one ends the other.
+        if (start && loop) toggleLoop()
         playing = start
         synth.setPlaying(start)
         if (!start) seqPosition = -1
@@ -109,9 +112,17 @@ class SynthState(val synth: SynthApi, private val preferences: SharedPreferences
         if (param >= 0) set(param, synth.ccValue(param, setting))
     }
 
-    fun toggleHold() {
-        hold = !hold
-        synth.setHold(hold)
+    fun toggleLoop() {
+        if (!loop && playing) play(false)
+        loop = !loop
+        synth.setLoop(loop)
+    }
+
+    /** The filter (0) or amp (1) envelope's level, as last read back. */
+    fun envelope(index: Int): Float = envelopeValues[index].floatValue
+
+    fun followEnvelopes() {
+        envelopeValues.forEachIndexed { i, value -> value.floatValue = synth.envelopeLevel(i) }
     }
 
     fun save() {

@@ -42,7 +42,7 @@ int main(int argc, char **argv)
             tandem_set_param(s, TANDEM_VCO2_FREQ, 263.0f);
             tandem_set_param(s, TANDEM_EG_AMOUNT, 0.0f);
             tandem_note_on(s, 36);
-            tandem_set_hold(s, 1);
+            tandem_set_gate(s, 1);
         }
         if (section < 2 && b % 100 == 0)
             tandem_note_on(s, melody[(b / 100) % 8]);
@@ -51,7 +51,7 @@ int main(int argc, char **argv)
             tandem_set_param(s, TANDEM_CUTOFF,
                              tandem_param_from_normalised(TANDEM_CUTOFF, 0.25f + 0.55f * (x < 400 ? x : 800 - x) / 400.0f));
             if (x == 650)
-                tandem_set_hold(s, 0);
+                tandem_set_gate(s, 0);
         }
         tandem_process(s, out, BLOCK);
         for (i = 0; i < BLOCK; ++i)

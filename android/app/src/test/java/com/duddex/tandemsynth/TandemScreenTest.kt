@@ -24,7 +24,7 @@ private class FakeSynth : SynthApi {
     val values = FloatArray(Param.COUNT) { paramDefault(it) }
     val notes = mutableListOf<Int>()
     var triggers = 0
-    var held = false
+    var looping = false
     var gateOpen = false
     var running = false
     var position = -1
@@ -47,7 +47,8 @@ private class FakeSynth : SynthApi {
     override fun setParam(param: Int, value: Float) { values[param] = value }
     override fun noteOn(note: Int) { notes.add(note) }
     override fun trigger() { ++triggers }
-    override fun setHold(hold: Boolean) { held = hold }
+    override fun setLoop(loop: Boolean) { looping = loop }
+    override fun envelopeLevel(envelope: Int) = 0.5f
     override fun setGate(open: Boolean) { gateOpen = open }
     override fun setPlaying(playing: Boolean) { running = playing }
     override fun quantize(scale: Int, hz: Float) = if (scale == 0) hz else 440f
@@ -85,13 +86,22 @@ class TandemScreenTest {
     @Test
     fun buttons() {
         node("Trigger").performTouchInput { click() }
-        node("HOLD").performTouchInput { click() }
+        node("LOOP").performTouchInput { click() }
         node("MIDI SETUP").performTouchInput { click() }
         compose.runOnIdle {
             assertEquals(1, synth.triggers)
-            assertTrue(synth.held)
+            assertTrue(synth.looping)
             assertEquals(1, setups)
         }
+    }
+
+    @Test
+    fun loopAndSequencerExcludeEachOther() {
+        node("Play").performTouchInput { click() }
+        node("LOOP").performTouchInput { click() }
+        compose.runOnIdle { assertTrue(synth.looping && !synth.running) }
+        node("Play").performTouchInput { click() }
+        compose.runOnIdle { assertTrue(synth.running && !synth.looping) }
     }
 
     @Test
@@ -125,10 +135,10 @@ class TandemScreenTest {
     }
 
     @Test
-    fun newScreenReleasesAHeldEngine() {
-        val engine = FakeSynth().apply { held = true }
+    fun newScreenStopsALoopingEngine() {
+        val engine = FakeSynth().apply { looping = true }
         SynthState(engine, null)
-        assertTrue(!engine.held)
+        assertTrue(!engine.looping)
     }
 
     @Test

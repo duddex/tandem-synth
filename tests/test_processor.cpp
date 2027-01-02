@@ -116,12 +116,20 @@ int main (int argc, char** argv)
     CHECK (render (p, {}, 4) > 0.01f, "trigger button");
     render (p, {}, 500);
 
-    p.setHold (true);
+    p.setLoop (true);
     render (p, {}, 600);
-    CHECK (render (p) > 0.01f, "hold sustains");
-    p.setHold (false);
+    CHECK (render (p) > 0.01f, "loop sounds");
+    p.setLoop (false);
     render (p, {}, 500);
-    CHECK (render (p) == 0.0f, "release of hold decays to silence");
+    CHECK (render (p) == 0.0f, "after the loop it decays to silence");
+
+    p.setPlaying (true);
+    p.setLoop (true);
+    CHECK (! p.isPlaying() && p.isLooping(), "LOOP stops the sequencer");
+    p.setPlaying (true);
+    CHECK (p.isPlaying() && ! p.isLooping(), "the sequencer ends LOOP");
+    p.setPlaying (false);
+    render (p, {}, 600);
 
     auto& cutoff = p.parameter (TANDEM_CUTOFF);
     auto& divide = p.parameter (TANDEM_VCO2_PWM_DIVIDE);

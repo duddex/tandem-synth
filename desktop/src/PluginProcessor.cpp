@@ -195,7 +195,7 @@ void TandemProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
 
     hostTempo = readHostTempo(); // only valid while processing
     updateParameters();
-    tandem_set_hold (synth.get(), hold ? 1 : 0);
+    tandem_set_loop (synth.get(), loop ? 1 : 0);
     tandem_seq_set_playing (seq.get(), playing ? 1 : 0);
     updateGate();
 
@@ -253,6 +253,8 @@ void TandemProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
     render (left + done, right != nullptr ? right + done : nullptr, numSamples - done);
 
     position = tandem_seq_position (seq.get());
+    for (int i = 0; i < 2; ++i)
+        envelopeLevels[i] = tandem_envelope_level (synth.get(), i);
     root = tandem_seq_get_root (seq.get());
     midi.clear();
 }

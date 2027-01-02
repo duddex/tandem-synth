@@ -44,7 +44,6 @@ struct tandem_synth {
     td_ladder ladder;
     td_env vcf_env;
     td_env vca_env;
-    int hold, gate; /* either one holds the envelopes */
     td_decimator decimator[2];
     double dc_coef, dc_in, dc_out;
     unsigned int noise;
@@ -162,7 +161,6 @@ void tandem_reset(tandem_synth *s)
         s->ladder.s[i] = 0.0;
     td_env_reset(&s->vcf_env);
     td_env_reset(&s->vca_env);
-    s->hold = s->gate = 0;
     s->step = 0;
     s->dc_in = s->dc_out = 0.0;
 }
@@ -212,22 +210,21 @@ void tandem_step_on(tandem_synth *s, int root_note, int offset)
     s->step = offset;
 }
 
-static void update_hold(tandem_synth *s)
+void tandem_set_loop(tandem_synth *s, int loop)
 {
-    td_env_set_hold(&s->vcf_env, s->hold || s->gate);
-    td_env_set_hold(&s->vca_env, s->hold || s->gate);
-}
-
-void tandem_set_hold(tandem_synth *s, int hold)
-{
-    s->hold = hold != 0;
-    update_hold(s);
+    td_env_set_loop(&s->vcf_env, loop);
+    td_env_set_loop(&s->vca_env, loop);
 }
 
 void tandem_set_gate(tandem_synth *s, int open)
 {
-    s->gate = open != 0;
-    update_hold(s);
+    td_env_set_hold(&s->vcf_env, open);
+    td_env_set_hold(&s->vca_env, open);
+}
+
+float tandem_envelope_level(const tandem_synth *s, int envelope)
+{
+    return (float)(envelope == TANDEM_ENVELOPE_FILTER ? s->vcf_env.level : s->vca_env.level);
 }
 
 static double noise(tandem_synth *s)

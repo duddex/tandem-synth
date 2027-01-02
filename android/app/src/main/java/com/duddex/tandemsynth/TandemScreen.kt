@@ -22,6 +22,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.Density
@@ -36,6 +37,9 @@ private const val MIN_HEIGHT = 390
 private const val MARGIN = 10
 /** The octave buttons' column, left of the keys. */
 private const val KEYS_LEFT = 62
+private const val ENVELOPE_LEDS = 8
+private val Green = Color(0xff4be05a)
+private val GreenOff = Color(0xff143d1e)
 
 /** The board's size in units, and where the space beyond the minimum goes. */
 private class BoardSize(val width: Float, val height: Float) {
@@ -108,6 +112,13 @@ private fun Board(state: SynthState, fonts: Fonts, board: BoardSize, keyboard: K
             }
         }
 
+        LaunchedEffect(Unit) {
+            while (true) {
+                state.followEnvelopes()
+                delay(30)
+            }
+        }
+
         val title = when (state.page) {
             Page.OSCILLATORS -> "OSCILLATORS"
             Page.EFFECTS -> "TAPE DELAY · REVERB"
@@ -139,6 +150,9 @@ private fun Board(state: SynthState, fonts: Fonts, board: BoardSize, keyboard: K
             Knob(state, Param.VCF_DECAY, "VCF DEC", 54, 68, fonts, Modifier.centredAt(529, 141, 68))
             Knob(state, Param.VCA_ATTACK, "VCA ATT", 54, 68, fonts, Modifier.centredAt(597, 141, 68))
             Knob(state, Param.VCA_DECAY, "VCA DEC", 54, 68, fonts, Modifier.centredAt(665, 141, 68))
+            // One row under each envelope's pair of knobs.
+            EnvelopeLeds({ state.envelope(0) }, Modifier.centredAt(495, 227, 104))
+            EnvelopeLeds({ state.envelope(1) }, Modifier.centredAt(631, 227, 104))
         }
 
         Shifted(board.width - MARGIN - 817, lower) {
@@ -158,8 +172,8 @@ private fun Board(state: SynthState, fonts: Fonts, board: BoardSize, keyboard: K
                 state.synth.trigger()
                 state.gate.set("TRIG", true)
             }
-            PushButton("HOLD", cell(0, 1), fonts, lamp = state.hold, textSize = 11.5f, narrow = true) {
-                state.toggleHold()
+            PushButton("LOOP", cell(0, 1), fonts, lamp = state.loop, textSize = 11.5f, narrow = true) {
+                state.toggleLoop()
             }
             PushButton(
                 "SETUP", cell(1, 1), fonts,
@@ -201,6 +215,21 @@ private fun Board(state: SynthState, fonts: Fonts, board: BoardSize, keyboard: K
         ) { state.set(Param.SCALE, ((scale + 1) % SCALE_COUNT).toFloat()) }
         val keys = board.keysTop + 7
         Keyboard(state, keyboard, Modifier.at(KEYS_LEFT.toFloat(), keys).size((board.width - KEYS_LEFT).dp, (board.height - keys).dp))
+    }
+}
+
+/** Eight LEDs that fill as an envelope rises and empty as it falls. */
+@Composable
+private fun EnvelopeLeds(level: () -> Float, modifier: Modifier) {
+    Canvas(modifier.size(104.dp, 10.dp)) {
+        val lit = level() * ENVELOPE_LEDS // read here, so that only the drawing repeats
+        val spacing = size.width / ENVELOPE_LEDS
+        for (i in 0 until ENVELOPE_LEDS) {
+            val share = (lit - i).coerceIn(0f, 1f)
+            val centre = Offset((i + 0.5f) * spacing, size.height / 2)
+            drawCircle(Green.copy(alpha = 0.3f * share), 5.dp.toPx(), centre) // glow
+            drawCircle(lerp(GreenOff, Green, share), 3.dp.toPx(), centre)
+        }
     }
 }
 

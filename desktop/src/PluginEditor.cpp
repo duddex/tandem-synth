@@ -533,6 +533,40 @@ private:
     std::map<int, int> touches;
     int low = TANDEM_KEYBOARD_LOW_NOTE;
 };
+
+// Eight LEDs that fill as an envelope rises and empty as it falls.
+class EnvelopeLeds final : public juce::Component
+{
+public:
+    void setLevel (float newLevel)
+    {
+        if (newLevel != level)
+        {
+            level = newLevel;
+            repaint();
+        }
+    }
+
+    void paint (juce::Graphics& g) override
+    {
+        constexpr int count = 8;
+        const juce::Colour on (0xff4be05a), off (0xff143d1e);
+        const float spacing = (float) getWidth() / (float) count;
+
+        for (int i = 0; i < count; ++i)
+        {
+            const float share = juce::jlimit (0.0f, 1.0f, level * (float) count - (float) i);
+            const juce::Point<float> centre (((float) i + 0.5f) * spacing, (float) getHeight() * 0.5f);
+            g.setColour (on.withAlpha (0.3f * share)); // glow
+            g.fillEllipse (juce::Rectangle<float> (12.0f, 12.0f).withCentre (centre));
+            g.setColour (off.interpolatedWith (on, share));
+            g.fillEllipse (juce::Rectangle<float> (8.0f, 8.0f).withCentre (centre));
+        }
+    }
+
+private:
+    float level = 0.0f;
+};
 } // namespace
 
 //==============================================================================
@@ -580,18 +614,23 @@ public:
         triggerButton.setTriggeredOnMouseDown (true);
         triggerButton.onClick = [this] { processor.trigger(); };
         triggerButton.onStateChange = [this] { processor.setTriggerDown (triggerButton.isDown()); };
-        holdButton.setClickingTogglesState (true);
-        holdButton.setToggleState (p.isHeld(), juce::dontSendNotification);
-        holdButton.onClick = [this] { processor.setHold (holdButton.getToggleState()); };
+        loopButton.setClickingTogglesState (true);
+        loopButton.setToggleState (p.isLooping(), juce::dontSendNotification);
+        loopButton.onClick = [this] { processor.setLoop (loopButton.getToggleState()); refresh(); };
+        // One row under each envelope's pair of knobs.
+        filterLeds.setBounds (873, 260, 128, 14);
+        ampLeds.setBounds (873, 412, 128, 14);
+        addAndMakeVisible (filterLeds);
+        addAndMakeVisible (ampLeds);
         playButton.onClick = [this] { processor.setPlaying (! processor.isPlaying()); refresh(); };
         sequencerButton.onClick = [this] { show (sequencer); };
         effectsButton.onClick = [this] { show (effects); };
         playButton.setBounds (1055, 259, 104, 50);
         triggerButton.setBounds (1055, 314, 104, 50);
-        holdButton.setBounds (1055, 369, 104, 50);
+        loopButton.setBounds (1055, 369, 104, 50);
         sequencerButton.setBounds (826, 21, 104, 47);
         effectsButton.setBounds (942, 21, 104, 47);
-        for (auto* button : { &playButton, &triggerButton, &holdButton, &sequencerButton, &effectsButton })
+        for (auto* button : { &playButton, &triggerButton, &loopButton, &sequencerButton, &effectsButton })
             addAndMakeVisible (button);
 
         octaveUp.setTitle ("Octave up");
@@ -772,6 +811,11 @@ private:
     // Follows the processor: the sequencer's position, lamps and labels.
     void refresh()
     {
+        filterLeds.setLevel (processor.getEnvelopeLevel (TANDEM_ENVELOPE_FILTER));
+        ampLeds.setLevel (processor.getEnvelopeLevel (TANDEM_ENVELOPE_AMP));
+
+        loopButton.setToggleState (processor.isLooping(), juce::dontSendNotification);
+
         const bool playing = processor.isPlaying();
         playButton.setButtonText (playing ? "STOP" : "PLAY");
         playButton.setToggleState (playing, juce::dontSendNotification);
@@ -899,9 +943,10 @@ private:
     Knob* frequencies[2] {};
     ScaleButton scaleButton;
     Knob* tempo = nullptr;
-    LampButton playButton { "PLAY" }, triggerButton { "TRIGGER" }, holdButton { "HOLD" },
+    LampButton playButton { "PLAY" }, triggerButton { "TRIGGER" }, loopButton { "LOOP" },
                sequencerButton { "SEQ" }, effectsButton { "FX" }, freezeButton { "FREEZE", true, amber },
                octaveUp { "+", false }, octaveDown { "-", false };
+    EnvelopeLeds filterLeds, ampLeds;
     juce::ParameterAttachment reverbType { processor.parameter (tandemFxBase + TANDEM_FX_REVERB_TYPE), [this] (float v)
     {
         for (int i = 0; i < typeButtons.size(); ++i)

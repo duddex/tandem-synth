@@ -156,7 +156,8 @@ triggers both, and each has only **attack** (1 ms to 10 s) and **decay** (5 ms t
   exponential, then drops away. The decay time is the time until silence.
 - **Held keys sustain.** While a key (on screen or MIDI) or **TRIG** is down,
   both envelopes stay at full level. The decay starts when the last one is
-  released. A key released during the attack lets the attack finish first.
+  released. A key released during the attack lets the attack finish first. With
+  **LOOP** on, keys do not sustain.
 - **Sequencer steps only trigger.** A step rises, then fades at once. While the
   sequencer runs, held keys do not sustain.
 - **Triggers are ignored during the attack.** An envelope that is still rising
@@ -167,8 +168,14 @@ triggers both, and each has only **attack** (1 ms to 10 s) and **decay** (5 ms t
   different attack times they follow them in different rhythms.
 - **EG AMT** sets how far the filter envelope moves the cutoff: up to ten
   octaves, upwards for positive values and downwards for negative ones.
-- **HOLD** raises both envelopes and keeps them at full level until you release
-  it.
+- **LOOP** restarts each envelope as soon as its own decay ends, so the two run
+  in their own rhythms without a key. Keys still set the pitch and restart both,
+  but holding one no longer sustains. Switching LOOP off lets the running cycle
+  finish.
+- **LOOP** and the sequencer exclude each other: switching LOOP on stops a
+  running sequencer, and **PLAY** switches LOOP off.
+- The eight green LEDs under each envelope's knobs show its level: they fill
+  while it rises and empty while it falls.
 
 To hear the two rhythms, set the filter attack to 0.6 s, keep the amp attack
 short and play a steady pulse. With notes every 250 ms, the volume follows every

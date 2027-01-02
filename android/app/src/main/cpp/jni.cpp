@@ -39,7 +39,8 @@ JNI(void, stop)(JNIEnv *, jobject) { engine().stop(); }
 JNI(void, setParam)(JNIEnv *, jobject, jint p, jfloat v) { engine().setParam(p, v); }
 JNI(void, noteOn)(JNIEnv *, jobject, jint note) { engine().noteOn(note); }
 JNI(void, trigger)(JNIEnv *, jobject) { engine().trigger(); }
-JNI(void, setHold)(JNIEnv *, jobject, jboolean hold) { engine().setHold(hold); }
+JNI(void, setLoop)(JNIEnv *, jobject, jboolean loop) { engine().setLoop(loop); }
+JNI(jfloat, envelopeLevel)(JNIEnv *, jobject, jint e) { return engine().envelopeLevel(e); }
 JNI(void, setGate)(JNIEnv *, jobject, jboolean open) { engine().setGate(open); }
 JNI(void, setPlaying)(JNIEnv *, jobject, jboolean playing) { engine().setPlaying(playing); }
 JNI(void, setStep)(JNIEnv *, jobject, jint step, jint offset, jboolean on) { engine().setStep(step, offset, on); }

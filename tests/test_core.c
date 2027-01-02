@@ -53,7 +53,7 @@ static tandem_synth *plain_synth(void)
     tandem_set_param(s, TANDEM_EG_AMOUNT, 0.0f);
     tandem_set_param(s, TANDEM_VOLUME, 1.0f);
     tandem_reset(s);
-    tandem_set_hold(s, 1);
+    tandem_set_gate(s, 1);
     return s;
 }
 
@@ -94,7 +94,7 @@ static void test_pitch(void)
     tandem_set_param(s, TANDEM_VCO2_LEVEL, 0.3f);
     tandem_set_param(s, TANDEM_VCO2_FREQ, 392.0f);
     tandem_reset(s);
-    tandem_set_hold(s, 1);
+    tandem_set_gate(s, 1);
     tandem_note_on(s, 48);
     render(s, buf, N);
     CHECK(fabs(measure_hz(buf, N, SR) - 196.0) < 0.5, "vco2 note 48: %f Hz", measure_hz(buf, N, SR));
@@ -112,7 +112,7 @@ static void test_drift(void)
         tandem_set_param(s, TANDEM_VCO1_LEVEL, osc == 0 ? 0.3f : 0.0f);
         tandem_set_param(s, TANDEM_VCO2_LEVEL, osc == 1 ? 0.3f : 0.0f);
         tandem_reset(s);
-        tandem_set_hold(s, 1);
+        tandem_set_gate(s, 1);
         for (i = 0; i < 60; ++i) {
             render(s, buf, N);
             cents[osc][i] = 1200.0 * log2(measure_hz(buf, N, SR) / 261.6256);
@@ -163,7 +163,7 @@ static void test_scales(void)
     s = plain_synth();
     tandem_set_param(s, TANDEM_SCALE, TANDEM_SCALE_PURE);
     tandem_reset(s);
-    tandem_set_hold(s, 1);
+    tandem_set_gate(s, 1);
     tandem_step_on(s, TANDEM_REFERENCE_NOTE, 7);
     render(s, buf, N);
     CHECK(fabs(measure_hz(buf, N, SR) - c * 1.5) < 1.0, "pure fifth step: %f Hz", measure_hz(buf, N, SR));
@@ -186,7 +186,7 @@ static void test_aliasing(void)
     tandem_set_param(s, TANDEM_VCO1_FREQ, (float)(f0 / 4.0));
     tandem_reset(s);
     tandem_note_on(s, TANDEM_REFERENCE_NOTE + 24);
-    tandem_set_hold(s, 1);
+    tandem_set_gate(s, 1);
     render(s, buf, 8192);
     fundamental = amplitude(buf, 8192, f0, SR);
     for (hz = 100.0; hz < 15000.0; hz += 20.0) {
@@ -255,7 +255,7 @@ static void test_filter(void)
         tandem_set_param(s, TANDEM_RESONANCE, 1.0f);
         tandem_set_param(s, TANDEM_CUTOFF, (float)cutoffs[c]);
         tandem_reset(s);
-        tandem_set_hold(s, 1);
+        tandem_set_gate(s, 1);
         for (i = 0; i < 4; ++i) render(s, buf, N);
         hz = measure_hz(buf, N, SR);
         for (i = 0; i < N; ++i) if (fabs(buf[i]) > peak) peak = fabs(buf[i]);
@@ -310,6 +310,18 @@ static void test_envelope(void)
     td_env_set_hold(&e, 0);
     n = run_until(&e, TD_ENV_IDLE, 5000);
     CHECK(abs(n - 500) <= 3, "release of hold took %d", n);
+
+    /* A loop: attack and decay, over and over, each cycle the same length. */
+    td_env_set_loop(&e, 1);
+    CHECK(e.stage == TD_ENV_ATTACK, "loop did not start");
+    for (i = 0; i < 3; ++i) {
+        n = run_until(&e, TD_ENV_DECAY, 5000);
+        n += run_until(&e, TD_ENV_ATTACK, 5000);
+        CHECK(abs(n - 600) <= 5, "cycle %d took %d", i, n);
+    }
+    td_env_set_loop(&e, 0);
+    run_until(&e, TD_ENV_IDLE, 5000);
+    CHECK(e.stage == TD_ENV_IDLE, "loop did not end");
 }
 
 /* Level of the loudest sample in the next tenth of a second. */
@@ -354,16 +366,30 @@ static void test_gate(void)
     skip(s, 3);
     CHECK(loudness(s) < 1e-4, "no decay after the gate");
 
-    /* Hold and the gate do not release each other. */
-    tandem_set_hold(s, 1);
+    tandem_destroy(s);
+
+    /* A loop restarts the envelopes again and again, until it is switched off.
+     * Keys do not park a looping envelope at the top. */
+    s = short_synth(0.001f);
+    tandem_note_on(s, 60);
+    tandem_set_loop(s, 1);
+    skip(s, 20);
+    CHECK(loudness(s) > 0.05, "loop died away");
     tandem_set_gate(s, 1);
+    skip(s, 3);
     tandem_set_gate(s, 0);
+    CHECK(loudness(s) > 0.05, "the gate ended the loop");
+    tandem_set_loop(s, 0);
     skip(s, 3);
-    CHECK(loudness(s) > 0.05, "closing the gate ended hold");
+    CHECK(loudness(s) < 1e-4, "still looping");
+    CHECK(tandem_envelope_level(s, TANDEM_ENVELOPE_AMP) == 0.0f, "idle level");
+
+    /* Ending the loop with a key down sustains the note. */
+    tandem_set_loop(s, 1);
     tandem_set_gate(s, 1);
-    tandem_set_hold(s, 0);
+    tandem_set_loop(s, 0);
     skip(s, 3);
-    CHECK(loudness(s) > 0.05, "ending hold closed the gate");
+    CHECK(tandem_envelope_level(s, TANDEM_ENVELOPE_AMP) == 1.0f, "no sustain after the loop");
     tandem_destroy(s);
 
     /* Released during a long attack: it finishes, then decays. */
@@ -403,7 +429,7 @@ static void test_silence_and_stress(void)
                     if (rand() % 4 == 0)
                         tandem_set_param(s, p, tandem_param_from_normalised(p, (float)(rand() % 101) / 100.0f));
                 if (rand() % 3 == 0) tandem_note_on(s, rand() % 140 - 6);
-                if (rand() % 9 == 0) tandem_set_hold(s, rand() % 2);
+                if (rand() % 9 == 0) tandem_set_loop(s, rand() % 2);
                 tandem_process(s, x, frames);
                 for (k = 0; k < frames; ++k)
                     if (!(fabsf(x[k]) <= 1.0f)) ++bad;

@@ -48,10 +48,12 @@ public:
     // Used by the editor, safe to call from the message thread.
     void trigger()                      { ++triggerRequests; }
     void setTriggerDown (bool isDown)   { triggerDown = isDown; } // sustains like a held key
-    void setHold (bool shouldHold)      { hold = shouldHold; }
-    bool isHeld() const                 { return hold; }
+    // LOOP and the sequencer exclude each other: starting one ends the other.
+    void setLoop (bool shouldLoop)      { loop = shouldLoop; if (shouldLoop) playing = false; }
+    bool isLooping() const              { return loop; }
+    float getEnvelopeLevel (int envelope) const { return envelopeLevels[envelope]; }
     int getNoteCounter() const          { return noteCounter; }
-    void setPlaying (bool shouldPlay)   { playing = shouldPlay; }
+    void setPlaying (bool shouldPlay)   { playing = shouldPlay; if (shouldPlay) loop = false; }
     bool isPlaying() const              { return playing; }
     int getSequencerPosition() const    { return position; } // -1 when stopped
     int getRoot() const                 { return root; }
@@ -82,7 +84,8 @@ private:
     std::unique_ptr<tandem_synth, decltype (&tandem_destroy)> synth { nullptr, &tandem_destroy };
     std::unique_ptr<tandem_fx, decltype (&tandem_fx_destroy)> fx { nullptr, &tandem_fx_destroy };
     std::unique_ptr<tandem_seq, decltype (&tandem_seq_destroy)> seq { nullptr, &tandem_seq_destroy };
-    std::atomic<bool> hold { false };
+    std::atomic<bool> loop { false };
+    std::atomic<float> envelopeLevels[2] { 0.0f, 0.0f }; // filter, amp
     std::atomic<bool> playing { false };
     std::atomic<int> position { -1 };
     std::atomic<int> root { TANDEM_SEQ_DEFAULT_ROOT };

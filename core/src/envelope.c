@@ -22,6 +22,7 @@ void td_env_reset(td_env *env)
     env->level = 0.0;
     env->decay_phase = 0.0;
     env->hold = 0;
+    env->loop = 0;
 }
 
 void td_env_set_times(td_env *env, double attack_seconds, double decay_seconds, double rate)
@@ -51,6 +52,27 @@ void td_env_set_hold(td_env *env, int hold)
     }
 }
 
+void td_env_set_loop(td_env *env, int loop)
+{
+    loop = loop != 0;
+    if (loop == env->loop)
+        return;
+    env->loop = loop;
+    if (loop && env->stage == TD_ENV_HOLD) {
+        env->stage = TD_ENV_DECAY;
+        env->decay_phase = 0.0;
+    } else if (loop ? env->stage == TD_ENV_IDLE : env->hold) {
+        td_env_trigger(env);
+    }
+}
+
+/* The decay has reached silence. */
+static void end_decay(td_env *env)
+{
+    env->level = 0.0;
+    env->stage = env->loop ? TD_ENV_ATTACK : TD_ENV_IDLE;
+}
+
 double td_env_next(td_env *env)
 {
     switch (env->stage) {
@@ -58,16 +80,14 @@ double td_env_next(td_env *env)
         env->level += (ATTACK_TARGET - env->level) * env->attack_coef;
         if (env->level >= 1.0) {
             env->level = 1.0;
-            env->stage = env->hold ? TD_ENV_HOLD : TD_ENV_DECAY;
+            env->stage = env->hold && !env->loop ? TD_ENV_HOLD : TD_ENV_DECAY;
             env->decay_phase = 0.0;
         }
         break;
     case TD_ENV_DECAY:
         env->level += (DECAY_TARGET - env->level) * env->decay_coef;
-        if (env->level <= 0.0) {
-            env->level = 0.0;
-            env->stage = TD_ENV_IDLE;
-        }
+        if (env->level <= 0.0)
+            end_decay(env);
         break;
     default:
         break;
@@ -83,8 +103,7 @@ double td_env_next_amp(td_env *env)
     env->decay_phase += env->decay_step;
     u = env->decay_phase;
     if (u >= 1.0) {
-        env->level = 0.0;
-        env->stage = TD_ENV_IDLE;
+        end_decay(env);
     } else {
         env->level = exp(-(AMP_DECAY_LINEAR * u + AMP_DECAY_LATE * pow(u, AMP_DECAY_POWER)));
     }
