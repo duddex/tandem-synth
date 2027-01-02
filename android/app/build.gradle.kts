@@ -2,7 +2,6 @@ import java.util.Properties
 
 plugins {
     id("com.android.application")
-    id("org.jetbrains.kotlin.android")
     id("org.jetbrains.kotlin.plugin.compose")
 }
 
@@ -68,7 +67,7 @@ android {
     }
 
     // The fonts are shared with the desktop build.
-    sourceSets["main"].assets.srcDir("../../assets")
+    sourceSets["main"].assets.directories.add("../../assets")
 
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17

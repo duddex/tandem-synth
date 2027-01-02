@@ -293,7 +293,7 @@ install -Dm644 desktop/linux/tandem.desktop ~/.local/share/applications/tandem.d
 
 ## Build the Android app
 
-Needs JDK 17 or newer, the Android SDK (platform 36), NDK 28.2 and CMake
+Needs JDK 21 or newer, the Android SDK (platform 36), NDK 28.2 and CMake
 3.22.1. Runs on Android 5.1 or newer. The UI tests run on the computer with
 Robolectric, so no phone or emulator is needed for them.
 
